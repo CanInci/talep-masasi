@@ -1,0 +1,78 @@
+<%- include('partials/header', { title: 'Talepler', nav: 'list' }) %>
+<div class="page-head">
+  <h1>Talepler</h1>
+  <a class="btn primary" href="/tickets/new">Yeni talep</a>
+</div>
+
+<% if (msg) { %><div class="flash" role="status"><%= msg %></div><% } %>
+
+<section class="stats" aria-label="Özet">
+  <% ['Açık','İşlemde','Çözüldü'].forEach(s => { %>
+    <a class="stat s-<%= slug(s) %>" href="/?status=<%= encodeURIComponent(s) %>">
+      <b><%= stats[s] %></b><span><%= s %></span>
+    </a>
+  <% }) %>
+  <a class="stat s-acil" href="/?priority=Acil">
+    <b><%= urgent %></b><span>Çözülmemiş acil</span>
+  </a>
+</section>
+
+<form class="filters" method="get" action="/">
+  <input type="search" name="q" value="<%= f.q %>" placeholder="Konu, açıklama veya talep sahibi ara" aria-label="Ara">
+  <select name="status" aria-label="Durum">
+    <option value="">Tüm durumlar</option>
+    <% STATUSES.forEach(s => { %><option <%= f.status === s ? 'selected' : '' %>><%= s %></option><% }) %>
+  </select>
+  <select name="priority" aria-label="Öncelik">
+    <option value="">Tüm öncelikler</option>
+    <% PRIORITIES.forEach(s => { %><option <%= f.priority === s ? 'selected' : '' %>><%= s %></option><% }) %>
+  </select>
+  <select name="category" aria-label="Kategori">
+    <option value="">Tüm kategoriler</option>
+    <% CATEGORIES.forEach(s => { %><option <%= f.category === s ? 'selected' : '' %>><%= s %></option><% }) %>
+  </select>
+  <select name="assignee" aria-label="Sorumlu">
+    <option value="">Tüm sorumlular</option>
+    <option value="none" <%= f.assignee === 'none' ? 'selected' : '' %>>Atanmamış</option>
+    <% agents.forEach(a => { %><option value="<%= a.id %>" <%= String(a.id) === f.assignee ? 'selected' : '' %>><%= a.name %></option><% }) %>
+  </select>
+  <select name="sort" aria-label="Sıralama">
+    <option value="newest" <%= f.sort === 'newest' ? 'selected' : '' %>>En yeni önce</option>
+    <option value="priority" <%= f.sort === 'priority' ? 'selected' : '' %>>Önceliğe göre</option>
+  </select>
+  <button class="btn" type="submit">Filtrele</button>
+  <% if (filtered) { %><a class="btn ghost" href="/">Temizle</a><% } %>
+</form>
+
+<% if (!tickets.length) { %>
+  <div class="empty">
+    <% if (filtered) { %>
+      <p>Bu filtrelere uyan talep yok.</p>
+      <a class="btn" href="/">Filtreleri temizle</a>
+    <% } else { %>
+      <p>Henüz talep yok. İlk talebi oluşturarak başlayın.</p>
+      <a class="btn primary" href="/tickets/new">Yeni talep</a>
+    <% } %>
+  </div>
+<% } else { %>
+<table class="tickets">
+  <thead>
+    <tr><th>No</th><th>Konu</th><th>Kategori</th><th>Öncelik</th><th>Durum</th><th>Sorumlu</th><th>Tarih</th></tr>
+  </thead>
+  <tbody>
+  <% tickets.forEach(t => { %>
+    <tr class="p-<%= slug(t.priority) %>">
+      <td data-label="No" class="mono"><%= code(t.id) %></td>
+      <td data-label="Konu" class="subject"><a href="/tickets/<%= t.id %>"><%= t.title %></a><small><%= t.requester %></small></td>
+      <td data-label="Kategori"><%= t.category %></td>
+      <td data-label="Öncelik"><span class="tag pr-<%= slug(t.priority) %>"><%= t.priority %></span></td>
+      <td data-label="Durum"><span class="tag st-<%= slug(t.status) %>"><%= t.status %></span></td>
+      <td data-label="Sorumlu"><%= t.assignee_name || '—' %></td>
+      <td data-label="Tarih"><%= fmtDate(t.created_at) %></td>
+    </tr>
+  <% }) %>
+  </tbody>
+</table>
+<p class="count"><%= tickets.length %> talep gösteriliyor</p>
+<% } %>
+<%- include('partials/footer') %>

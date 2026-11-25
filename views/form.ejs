@@ -1,0 +1,51 @@
+<%- include('partials/header', { title: mode === 'new' ? 'Yeni talep' : 'Talebi düzenle', nav: mode === 'new' ? 'new' : 'list' }) %>
+<div class="page-head">
+  <h1><%= mode === 'new' ? 'Yeni talep' : 'Talebi düzenle' %></h1>
+</div>
+
+<% if (Object.keys(errors).length) { %>
+  <div class="flash error" role="alert">Formda düzeltilmesi gereken alanlar var.</div>
+<% } %>
+
+<form class="form" method="post" action="<%= mode === 'new' ? '/tickets' : '/tickets/' + t.id %>">
+  <label class="field <%= errors.title ? 'bad' : '' %>">
+    <span>Konu</span>
+    <input name="title" maxlength="120" required minlength="5" value="<%= t.title || '' %>" placeholder="Sorunu kısaca özetleyin">
+    <% if (errors.title) { %><em><%= errors.title %></em><% } %>
+  </label>
+
+  <div class="row">
+    <label class="field <%= errors.category ? 'bad' : '' %>">
+      <span>Kategori</span>
+      <select name="category" required>
+        <option value="">Seçin</option>
+        <% CATEGORIES.forEach(c => { %><option <%= t.category === c ? 'selected' : '' %>><%= c %></option><% }) %>
+      </select>
+      <% if (errors.category) { %><em><%= errors.category %></em><% } %>
+    </label>
+    <label class="field <%= errors.priority ? 'bad' : '' %>">
+      <span>Öncelik</span>
+      <select name="priority" required>
+        <% PRIORITIES.forEach(c => { %><option <%= t.priority === c ? 'selected' : '' %>><%= c %></option><% }) %>
+      </select>
+      <% if (errors.priority) { %><em><%= errors.priority %></em><% } %>
+    </label>
+    <label class="field <%= errors.requester ? 'bad' : '' %>">
+      <span>Talep sahibi</span>
+      <input name="requester" maxlength="80" required minlength="2" value="<%= t.requester || '' %>" placeholder="Ad Soyad veya birim">
+      <% if (errors.requester) { %><em><%= errors.requester %></em><% } %>
+    </label>
+  </div>
+
+  <label class="field <%= errors.description ? 'bad' : '' %>">
+    <span>Açıklama</span>
+    <textarea name="description" rows="7" maxlength="2000" required minlength="10" placeholder="Ne oldu, ne zaman başladı, kimleri etkiliyor?"><%= t.description || '' %></textarea>
+    <% if (errors.description) { %><em><%= errors.description %></em><% } %>
+  </label>
+
+  <div class="actions">
+    <button class="btn primary" type="submit"><%= mode === 'new' ? 'Talebi oluştur' : 'Değişiklikleri kaydet' %></button>
+    <a class="btn ghost" href="<%= mode === 'new' ? '/' : '/tickets/' + t.id %>">Vazgeç</a>
+  </div>
+</form>
+<%- include('partials/footer') %>

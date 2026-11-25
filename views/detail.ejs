@@ -1,0 +1,69 @@
+<%- include('partials/header', { title: code(t.id), nav: 'list' }) %>
+<p class="crumb"><a href="/">Talepler</a> / <span class="mono"><%= code(t.id) %></span></p>
+
+<% if (msg) { %><div class="flash" role="status"><%= msg %></div><% } %>
+
+<div class="page-head">
+  <h1><%= t.title %></h1>
+  <div class="head-actions">
+    <a class="btn" href="/tickets/<%= t.id %>/edit">Düzenle</a>
+    <form method="post" action="/tickets/<%= t.id %>/delete" data-confirm="Bu talep kalıcı olarak silinecek. Devam edilsin mi?">
+      <button class="btn danger" type="submit">Sil</button>
+    </form>
+  </div>
+</div>
+
+<div class="detail-grid">
+  <section class="card">
+    <h2>Açıklama</h2>
+    <p class="desc"><%= t.description %></p>
+  </section>
+
+  <aside class="card meta p-<%= slug(t.priority) %>">
+    <h2>Durum</h2>
+    <form method="post" action="/tickets/<%= t.id %>/status" class="seg" role="group" aria-label="Durumu değiştir">
+      <% STATUSES.forEach(s => { %>
+        <button name="status" value="<%= s %>" type="submit" class="seg-<%= slug(s) %> <%= t.status === s ? 'on' : '' %>" aria-pressed="<%= t.status === s ? 'true' : 'false' %>"><%= s %></button>
+      <% }) %>
+    </form>
+
+    <h2>Sorumlu</h2>
+    <form method="post" action="/tickets/<%= t.id %>/assign" class="assign">
+      <select name="assignee_id" aria-label="Sorumlu" data-autosubmit>
+        <option value="">Atanmadı</option>
+        <% agents.forEach(a => { %><option value="<%= a.id %>" <%= t.assignee_id === a.id ? 'selected' : '' %>><%= a.name %></option><% }) %>
+      </select>
+      <noscript><button class="btn" type="submit">Ata</button></noscript>
+    </form>
+
+    <dl>
+      <dt>Öncelik</dt><dd><span class="tag pr-<%= slug(t.priority) %>"><%= t.priority %></span></dd>
+      <dt>Kategori</dt><dd><%= t.category %></dd>
+      <dt>Talep sahibi</dt><dd><%= t.requester %></dd>
+      <dt>Oluşturulma</dt><dd><%= fmtDate(t.created_at) %></dd>
+      <dt>Son güncelleme</dt><dd><%= fmtDate(t.updated_at) %></dd>
+    </dl>
+  </aside>
+</div>
+
+<section class="card timeline">
+  <h2>Notlar ve geçmiş</h2>
+  <form method="post" action="/tickets/<%= t.id %>/comments" class="note-form">
+    <input name="author" maxlength="80" placeholder="Adınız" aria-label="Adınız">
+    <textarea name="body" rows="2" maxlength="1000" required minlength="2" placeholder="Not ekleyin" aria-label="Not"></textarea>
+    <button class="btn" type="submit">Not ekle</button>
+  </form>
+  <% if (!comments.length) { %>
+    <p class="muted">Henüz not yok.</p>
+  <% } else { %>
+  <ul>
+    <% comments.forEach(c => { %>
+      <li class="<%= c.author === 'Sistem' ? 'sys' : '' %>">
+        <div><b><%= c.author %></b> <time><%= fmtDate(c.created_at) %></time></div>
+        <p><%= c.body %></p>
+      </li>
+    <% }) %>
+  </ul>
+  <% } %>
+</section>
+<%- include('partials/footer') %>
