@@ -37,7 +37,7 @@
     </form>
 
     <dl>
-      <dt>Öncelik</dt><dd><span class="tag pr-<%= slug(t.priority) %>"><%= t.priority %></span></dd>
+      <dt>Öncelik</dt><dd><span class="tag pr-<%= slug(t.priority) %>"><i class="dot"></i><%= t.priority %></span></dd>
       <dt>Kategori</dt><dd><%= t.category %></dd>
       <dt>Talep sahibi</dt><dd><%= t.requester %></dd>
       <dt>Oluşturulma</dt><dd><%= fmtDate(t.created_at) %></dd>
@@ -59,8 +59,9 @@
   <ul>
     <% comments.forEach(c => { %>
       <li class="<%= c.author === 'Sistem' ? 'sys' : '' %>">
-        <div><b><%= c.author %></b> <time><%= fmtDate(c.created_at) %></time></div>
-        <p><%= c.body %></p>
+        <i class="av"><%= c.author === 'Sistem' ? '•' : initials(c.author) %></i>
+        <div class="cm"><div><b><%= c.author %></b> <time><%= fmtDate(c.created_at) %></time></div>
+        <p><%= c.body %></p></div>
       </li>
     <% }) %>
   </ul>

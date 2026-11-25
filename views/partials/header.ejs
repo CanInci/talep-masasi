@@ -3,20 +3,28 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title><%= typeof title !== 'undefined' ? title + ' · ' : '' %>Talep Masası</title>
+  <title><%= typeof title !== 'undefined' ? title + ' · ' : '' %>Troy · Talep Masası</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="/style.css">
+  <% if (logoFile) { %><link rel="icon" href="/<%= logoFile %>"><% } %>
 </head>
 <body>
 <div class="shell">
   <aside class="side">
-    <a class="brand" href="/">Talep Masası</a>
+    <a class="brand" href="/" aria-label="Troy Talep Masası ana sayfa">
+      <span class="logo-box">
+        <% if (logoFile) { %><img src="/<%= logoFile %>" alt="Troy"><% } else { %><span class="wordmark">TROY</span><% } %>
+      </span>
+      <span class="brand-name">Talep Masası<small>IT ve Operasyon Destek Sistemi</small></span>
+    </a>
     <nav>
-      <a href="/" class="<%= (typeof nav !== 'undefined' && nav === 'list') ? 'on' : '' %>">Talepler</a>
-      <a href="/tickets/new" class="<%= (typeof nav !== 'undefined' && nav === 'new') ? 'on' : '' %>">Yeni talep</a>
+      <a href="/" class="<%= (typeof nav !== 'undefined' && nav === 'list') ? 'on' : '' %>">
+        <svg class="ic" viewBox="0 0 24 24"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg>Talepler</a>
+      <a href="/tickets/new" class="<%= (typeof nav !== 'undefined' && nav === 'new') ? 'on' : '' %>">
+        <svg class="ic" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/></svg>Yeni talep</a>
     </nav>
-    <p class="side-note">IT ve operasyon ekipleri için destek talebi takibi</p>
+    <p class="side-foot">© 2026 Troy</p>
   </aside>
   <main class="main">

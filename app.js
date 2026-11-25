@@ -1,4 +1,5 @@
 const path = require('path');
+const fs = require('fs');
 const express = require('express');
 
 const STATUSES = ['Açık', 'İşlemde', 'Çözüldü'];
@@ -50,6 +51,11 @@ function createApp(pool) {
   app.locals.fmtDate = d => new Date(d).toLocaleString('tr-TR', {
     day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Istanbul'
   });
+  const logo = ['logo.svg', 'logo.png', 'logo.webp', 'logo.jpg', 'logo.jpeg']
+    .find(f => fs.existsSync(path.join(__dirname, 'public', f)));
+  app.locals.logoFile = logo || null;
+  app.locals.initials = n => String(n || '').split(/\s+/).filter(Boolean).slice(0, 2)
+    .map(w => w[0]).join('').toLocaleUpperCase('tr-TR');
   app.locals.code = id => 'TM-' + String(id).padStart(4, '0');
   app.locals.slug = s => ({ 'Açık': 'acik', 'İşlemde': 'islemde', 'Çözüldü': 'cozuldu',
     'Düşük': 'dusuk', 'Normal': 'normal', 'Yüksek': 'yuksek', 'Acil': 'acil' }[s] || 'x');

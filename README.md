@@ -31,4 +31,6 @@ Tablolar ve örnek veriler ilk açılışta otomatik oluşur. Test: `npm test` (
 4. Yayın adresi (`https://....onrender.com`) teslim edilecek canlı URL'dir. `/health` açılıyorsa uygulama ayakta demektir.
 
 > Render ücretsiz planda uygulama boştayken uyur; ilk istek ~30–60 sn sürebilir. Sunumdan önce siteyi bir kez açın.
-"# talep-masasi" 
+
+## Logo
+Troy logosunu `public/` klasörüne `logo.png` (veya `logo.svg`, `logo.webp`, `logo.jpg`) adıyla koy. Sol üstte ve sekme ikonunda otomatik görünür. Dosya yoksa "TROY" yazısı gösterilir.

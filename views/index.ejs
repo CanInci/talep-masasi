@@ -1,19 +1,30 @@
 <%- include('partials/header', { title: 'Talepler', nav: 'list' }) %>
 <div class="page-head">
-  <h1>Talepler</h1>
-  <a class="btn primary" href="/tickets/new">Yeni talep</a>
+  <div>
+    <h1>Talepler</h1>
+    <p class="sub">Ekibin açık işlerini tek ekrandan takip edin.</p>
+  </div>
+  <a class="btn primary" href="/tickets/new"><svg class="ic" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>Yeni talep</a>
 </div>
 
 <% if (msg) { %><div class="flash" role="status"><%= msg %></div><% } %>
 
 <section class="stats" aria-label="Özet">
-  <% ['Açık','İşlemde','Çözüldü'].forEach(s => { %>
-    <a class="stat s-<%= slug(s) %>" href="/?status=<%= encodeURIComponent(s) %>">
-      <b><%= stats[s] %></b><span><%= s %></span>
-    </a>
-  <% }) %>
+  <a class="stat s-acik" href="/?status=<%= encodeURIComponent('Açık') %>">
+    <i class="stat-ic"><svg class="ic" viewBox="0 0 24 24"><path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.5 5h13L22 12v6a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2v-6z"/></svg></i>
+    <span><b><%= stats['Açık'] %></b>Açık</span>
+  </a>
+  <a class="stat s-islemde" href="/?status=<%= encodeURIComponent('İşlemde') %>">
+    <i class="stat-ic"><svg class="ic" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></i>
+    <span><b><%= stats['İşlemde'] %></b>İşlemde</span>
+  </a>
+  <a class="stat s-cozuldu" href="/?status=<%= encodeURIComponent('Çözüldü') %>">
+    <i class="stat-ic"><svg class="ic" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/></svg></i>
+    <span><b><%= stats['Çözüldü'] %></b>Çözüldü</span>
+  </a>
   <a class="stat s-acil" href="/?priority=Acil">
-    <b><%= urgent %></b><span>Çözülmemiş acil</span>
+    <i class="stat-ic"><svg class="ic" viewBox="0 0 24 24"><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4M12 17h.01"/></svg></i>
+    <span><b><%= urgent %></b>Çözülmemiş acil</span>
   </a>
 </section>
 
@@ -65,9 +76,9 @@
       <td data-label="No" class="mono"><%= code(t.id) %></td>
       <td data-label="Konu" class="subject"><a href="/tickets/<%= t.id %>"><%= t.title %></a><small><%= t.requester %></small></td>
       <td data-label="Kategori"><%= t.category %></td>
-      <td data-label="Öncelik"><span class="tag pr-<%= slug(t.priority) %>"><%= t.priority %></span></td>
-      <td data-label="Durum"><span class="tag st-<%= slug(t.status) %>"><%= t.status %></span></td>
-      <td data-label="Sorumlu"><%= t.assignee_name || '—' %></td>
+      <td data-label="Öncelik"><span class="tag pr-<%= slug(t.priority) %>"><i class="dot"></i><%= t.priority %></span></td>
+      <td data-label="Durum"><span class="tag st-<%= slug(t.status) %>"><i class="dot"></i><%= t.status %></span></td>
+      <td data-label="Sorumlu"><% if (t.assignee_name) { %><span class="who"><i class="av"><%= initials(t.assignee_name) %></i><%= t.assignee_name %></span><% } else { %><span class="muted">Atanmadı</span><% } %></td>
       <td data-label="Tarih"><%= fmtDate(t.created_at) %></td>
     </tr>
   <% }) %>
