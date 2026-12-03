@@ -1,0 +1,69 @@
+<%- include('partials/header', { title: 'Panel', nav: 'dash' }) %>
+<div class="page-head">
+  <div>
+    <span class="role-chip">IT Yönetim Paneli</span>
+    <h1>Raporlar</h1>
+    <p class="sub">Talep yoğunluğu, dağılım ve çözüm performansı.</p>
+  </div>
+  <a class="btn" href="/">Tüm talepler</a>
+</div>
+
+<section class="kpis">
+  <div class="kpi"><span>Toplam talep</span><b><%= total %></b></div>
+  <div class="kpi"><span>Aktif (çözülmemiş)</span><b><%= active %></b></div>
+  <div class="kpi"><span>Çözülen</span><b><%= solvedCount %></b></div>
+  <div class="kpi"><span>Ortalama çözüm süresi</span><b class="kpi-text"><%= avg || '—' %></b></div>
+</section>
+
+<%
+  const COL = { 'Açık': '#0b7499', 'İşlemde': '#d08a1e', 'Çözüldü': '#2c7a55', 'Düşük': '#94a3b0', 'Normal': '#4f86ad', 'Yüksek': '#d08a1e', 'Acil': '#c0392b' };
+  const sum = byStatus.reduce((a, x) => a + x.n, 0);
+  let acc = 0;
+  const stops = byStatus.map(x => { const from = acc; acc += sum ? (x.n / sum) * 100 : 0; return COL[x.label] + ' ' + from.toFixed(2) + '% ' + acc.toFixed(2) + '%'; });
+  const donut = sum ? 'conic-gradient(' + stops.join(', ') + ')' : '#e0e5eb';
+  const maxDay = Math.max(1, ...days.map(d => d.n));
+  const bars = (list, color) => { const m = Math.max(1, ...list.map(x => x.n)); return list.map(x => ({ label: x.label, n: x.n, w: (x.n / m) * 100, color: color || COL[x.label] || '#0b7499' })); };
+%>
+
+<div class="charts">
+  <section class="card">
+    <h2>Durum dağılımı</h2>
+    <div class="donut-row">
+      <div class="donut" style="background: <%= donut %>"><span><%= sum %></span></div>
+      <ul class="legend">
+        <% byStatus.forEach(x => { %><li><i style="background: <%= COL[x.label] %>"></i><%= x.label %> <b><%= x.n %></b></li><% }) %>
+      </ul>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>Son 7 günde açılan talepler</h2>
+    <div class="cols">
+      <% days.forEach(d => { %>
+        <div class="col"><b><%= d.n %></b><i style="height: <%= Math.max(4, (d.n / maxDay) * 100) %>%"></i><span><%= d.label %></span></div>
+      <% }) %>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>Kategoriye göre</h2>
+    <% bars(byCategory, '#0b7499').forEach(x => { %>
+      <div class="hbar"><span><%= x.label %></span><div class="track"><i style="width: <%= x.w %>%; background: <%= x.color %>"></i></div><b><%= x.n %></b></div>
+    <% }) %>
+  </section>
+
+  <section class="card">
+    <h2>Önceliğe göre</h2>
+    <% bars(byPriority).forEach(x => { %>
+      <div class="hbar"><span><%= x.label %></span><div class="track"><i style="width: <%= x.w %>%; background: <%= x.color %>"></i></div><b><%= x.n %></b></div>
+    <% }) %>
+  </section>
+
+  <section class="card wide">
+    <h2>Sorumlu başına açık talep</h2>
+    <% bars(byAgent, '#5b46a8').forEach(x => { %>
+      <div class="hbar"><span><%= x.label %></span><div class="track"><i style="width: <%= x.w %>%; background: <%= x.color %>"></i></div><b><%= x.n %></b></div>
+    <% }) %>
+  </section>
+</div>
+<%- include('partials/footer') %>

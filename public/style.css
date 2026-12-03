@@ -214,3 +214,69 @@ dt { color: var(--muted); } dd { margin: 0; overflow-wrap: anywhere; }
 .av.it { background: #37c1e5; color: #0c1d2d; }
 @media (max-width: 1100px) { .stats.five { grid-template-columns: repeat(3, 1fr); } }
 @media (max-width: 960px) { .stats.five { grid-template-columns: 1fr 1fr; } }
+
+/* Üst çubuk: çalışma saatleri + bildirim */
+.topbar { display: flex; justify-content: space-between; align-items: center; gap: 1rem; margin: -.4rem 0 1.3rem; }
+.hours { display: inline-flex; align-items: center; gap: .55rem; background: var(--surface); border: 1px solid var(--line); border-radius: 99px; padding: .35rem .9rem; font-size: .85rem; color: var(--muted); box-shadow: var(--shadow); flex-wrap: wrap; }
+.hours b { color: var(--ink); font-weight: 600; }
+.hours em { font-style: normal; font-weight: 600; display: inline-flex; align-items: center; gap: .35rem; }
+.hours .dot { width: 8px; height: 8px; border-radius: 50%; background: currentColor; display: inline-block; }
+.hours.on em { color: var(--cozuldu); } .hours.off em { color: var(--acil); }
+.bell-wrap { position: relative; }
+.bell { position: relative; background: var(--surface); border: 1px solid var(--line); border-radius: 50%; width: 40px; height: 40px; display: grid; place-items: center; cursor: pointer; color: var(--ink); box-shadow: var(--shadow); }
+.bell:hover { background: #f1f4f7; }
+.badge { position: absolute; top: -4px; right: -4px; min-width: 18px; height: 18px; padding: 0 4px; border-radius: 99px; background: var(--acil); color: #fff; font-size: .7rem; font-weight: 600; display: grid; place-items: center; }
+.badge[hidden] { display: none; }
+.bell-panel { position: absolute; right: 0; top: 48px; width: 340px; max-width: calc(100vw - 2rem); background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: 0 8px 30px rgba(16,38,58,.18); z-index: 20; }
+.bell-panel[hidden] { display: none; }
+.bp-head { display: flex; justify-content: space-between; align-items: center; padding: .7rem .9rem; border-bottom: 1px solid var(--line); font-size: .9rem; }
+.linkbtn { background: none; border: 0; color: var(--brand); cursor: pointer; font: inherit; font-size: .8rem; }
+.bp-list { max-height: 360px; overflow-y: auto; }
+.bp-empty { margin: 0; padding: 1.2rem .9rem; color: var(--muted); font-size: .9rem; text-align: center; }
+.n-item { display: block; padding: .65rem .9rem; border-bottom: 1px solid var(--line); text-decoration: none; color: var(--ink); font-size: .88rem; }
+.n-item:last-child { border-bottom: 0; }
+.n-item:hover { background: #f6f8fa; }
+.n-item.unread { background: #eef7fb; box-shadow: inset 3px 0 0 #37c1e5; }
+.n-item time { display: block; color: var(--muted); font-size: .76rem; margin-top: .15rem; }
+
+/* Canlı sohbet */
+.chat-list { display: flex; flex-direction: column; gap: .55rem; max-height: 420px; min-height: 120px; overflow-y: auto; padding: .4rem .2rem .8rem; }
+.msg { display: flex; }
+.msg.mine { justify-content: flex-end; }
+.bub { max-width: 78%; padding: .5rem .8rem .35rem; border-radius: 14px; background: #eef1f5; }
+.msg.mine .bub { background: var(--brand); color: #fff; border-bottom-right-radius: 4px; }
+.msg.other .bub { border-bottom-left-radius: 4px; }
+.bub .who { display: block; font-size: .74rem; font-weight: 600; opacity: .75; }
+.bub p { margin: .1rem 0 .15rem; white-space: pre-wrap; overflow-wrap: anywhere; }
+.bub time { display: block; text-align: right; font-size: .68rem; opacity: .7; }
+.msg.sys { justify-content: center; }
+.msg.sys span { background: #f3f5f7; color: var(--muted); font-size: .76rem; padding: .2rem .7rem; border-radius: 99px; text-align: center; }
+.chat-form { display: flex; gap: .5rem; align-items: flex-end; border-top: 1px solid var(--line); padding-top: .8rem; margin-top: .3rem; }
+.chat-form textarea { resize: none; max-height: 120px; }
+.after-hours { background: #fdf4e1; border: 1px solid #ecd09a; color: #7a4d06; border-radius: var(--radius-sm); padding: .5rem .8rem; font-size: .86rem; margin: 0 0 .7rem; }
+
+/* IT paneli grafikleri */
+.kpis { display: grid; grid-template-columns: repeat(4, 1fr); gap: 1rem; margin-bottom: 1rem; }
+.kpi { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 1rem 1.1rem; box-shadow: var(--shadow); }
+.kpi span { display: block; color: var(--muted); font-size: .85rem; }
+.kpi b { font-size: 1.9rem; font-weight: 600; line-height: 1.2; }
+.kpi .kpi-text { font-size: 1.45rem; }
+.charts { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
+.charts .wide { grid-column: 1 / -1; }
+.donut-row { display: flex; align-items: center; gap: 1.5rem; flex-wrap: wrap; }
+.donut { width: 140px; height: 140px; border-radius: 50%; position: relative; flex: none; }
+.donut::after { content: ""; position: absolute; inset: 24px; background: var(--surface); border-radius: 50%; }
+.donut span { position: absolute; inset: 0; display: grid; place-items: center; font-size: 1.6rem; font-weight: 600; z-index: 1; }
+.legend { list-style: none; margin: 0; padding: 0; display: grid; gap: .45rem; font-size: .92rem; }
+.legend i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: .5rem; }
+.legend b { margin-left: .3rem; }
+.cols { display: flex; align-items: flex-end; gap: .6rem; height: 170px; }
+.col { flex: 1; height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: .25rem; font-size: .8rem; color: var(--muted); }
+.col b { color: var(--ink); font-weight: 600; }
+.col i { display: block; width: 100%; max-width: 36px; background: linear-gradient(180deg, #37c1e5, #0b7499); border-radius: 6px 6px 0 0; }
+.hbar { display: grid; grid-template-columns: 110px 1fr 28px; align-items: center; gap: .7rem; margin-bottom: .55rem; font-size: .9rem; }
+.hbar .track { background: #eef1f5; border-radius: 99px; height: 10px; overflow: hidden; }
+.hbar .track i { display: block; height: 100%; border-radius: 99px; }
+.hbar b { text-align: right; font-weight: 600; }
+@media (max-width: 960px) { .kpis { grid-template-columns: 1fr 1fr; } .charts { grid-template-columns: 1fr; } }
+@media (max-width: 760px) { .topbar { margin-top: 0; } .bub { max-width: 90%; } }

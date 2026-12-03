@@ -25,13 +25,24 @@ CREATE TABLE IF NOT EXISTS tickets (
   assignee_id INTEGER REFERENCES agents(id) ON DELETE SET NULL,
   created_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
   created_at TIMESTAMP NOT NULL DEFAULT NOW(),
-  updated_at TIMESTAMP NOT NULL DEFAULT NOW()
+  updated_at TIMESTAMP NOT NULL DEFAULT NOW(),
+  resolved_at TIMESTAMP                              -- 'Çözüldü' olduğu an (çözüm süresi raporu için)
 );
 
 CREATE TABLE IF NOT EXISTS comments (
   id SERIAL PRIMARY KEY,
   ticket_id INTEGER NOT NULL REFERENCES tickets(id) ON DELETE CASCADE,
+  user_id INTEGER REFERENCES users(id) ON DELETE SET NULL,   -- sohbet mesajını yazan hesap (sistem notunda boş)
   author VARCHAR(80) NOT NULL,
   body TEXT NOT NULL,
+  created_at TIMESTAMP NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS notifications (
+  id SERIAL PRIMARY KEY,
+  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  ticket_id INTEGER REFERENCES tickets(id) ON DELETE CASCADE,
+  text VARCHAR(200) NOT NULL,
+  is_read BOOLEAN NOT NULL DEFAULT FALSE,
   created_at TIMESTAMP NOT NULL DEFAULT NOW()
 );

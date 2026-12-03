@@ -39,9 +39,9 @@
       <noscript><button class="btn" type="submit">Ata</button></noscript>
     </form>
     <% } else { %>
-    <p class="status-read"><span class="tag st-<%= slug(t.status) %>"><i class="dot"></i><%= t.status %></span></p>
+    <p class="status-read"><span class="tag st-<%= slug(t.status) %>" id="live-status"><i class="dot"></i><span id="live-status-text"><%= t.status %></span></span></p>
     <h2>Sorumlu</h2>
-    <p class="status-read"><%= t.assignee_name || 'Henüz atanmadı' %></p>
+    <p class="status-read" id="live-assignee"><%= t.assignee_name || 'Henüz atanmadı' %></p>
     <% } %>
 
     <dl>
@@ -54,24 +54,26 @@
   </aside>
 </div>
 
-<section class="card timeline">
-  <h2>Notlar ve geçmiş</h2>
-  <form method="post" action="/tickets/<%= t.id %>/comments" class="note-form">
-    <textarea name="body" rows="2" maxlength="1000" required minlength="2" placeholder="Not ekleyin" aria-label="Not"></textarea>
-    <button class="btn" type="submit">Not ekle</button>
-  </form>
-  <% if (!comments.length) { %>
-    <p class="muted">Henüz not yok.</p>
-  <% } else { %>
-  <ul>
-    <% comments.forEach(c => { %>
-      <li class="<%= c.author === 'Sistem' ? 'sys' : '' %>">
-        <i class="av"><%= c.author === 'Sistem' ? '•' : initials(c.author) %></i>
-        <div class="cm"><div><b><%= c.author %></b> <time><%= fmtDate(c.created_at) %></time></div>
-        <p><%= c.body %></p></div>
-      </li>
-    <% }) %>
-  </ul>
+<section class="card chat" id="chat" data-ticket="<%= t.id %>" data-last="<%= comments.length ? comments[comments.length - 1].id : 0 %>">
+  <h2>Sohbet ve geçmiş</h2>
+  <% if (!isIT && !workStatus().open) { %>
+    <p class="after-hours">Şu an mesai dışı (09.00 – 18.00). Mesajınız iletilir, IT ekibi mesai başladığında yanıtlar.</p>
   <% } %>
+  <div class="chat-list" aria-live="polite">
+    <% if (!comments.length) { %><p class="muted chat-empty">Henüz mesaj yok. İlk mesajı siz yazın.</p><% } %>
+    <% comments.forEach(c => { %>
+      <% if (c.system) { %>
+        <div class="msg sys" data-id="<%= c.id %>"><span><%= c.body %> · <%= c.time %></span></div>
+      <% } else { %>
+        <div class="msg <%= c.mine ? 'mine' : 'other' %>" data-id="<%= c.id %>">
+          <div class="bub"><b class="who"><%= c.mine ? 'Siz' : c.author %></b><p><%= c.body %></p><time><%= c.time %></time></div>
+        </div>
+      <% } %>
+    <% }) %>
+  </div>
+  <form method="post" action="/tickets/<%= t.id %>/comments" class="chat-form">
+    <textarea name="body" rows="1" maxlength="1000" required placeholder="Mesaj yazın (Enter ile gönderin)" aria-label="Mesaj"></textarea>
+    <button class="btn primary" type="submit"><svg class="ic" viewBox="0 0 24 24"><path d="M22 2 11 13M22 2l-7 20-4-9-9-4z"/></svg>Gönder</button>
+  </form>
 </section>
 <%- include('partials/footer') %>

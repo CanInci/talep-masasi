@@ -27,10 +27,12 @@ Giriş zorunludur. İlk açılışta şu hesaplar oluşur (parolalar ortam deği
 ## Özellikler
 - Talep oluşturma (konu, kategori, öncelik, talep sahibi, açıklama) ve sunucu tarafı doğrulama
 - Listeleme; durum, öncelik, kategori, sorumlu filtresi; arama; önceliğe göre sıralama
-- Durum güncelleme (Açık → İşlemde → Çözüldü), sorumlu atama, talep düzenleme
-- Notlar ve otomatik değişiklik geçmişi (durum/öncelik/sorumlu değişimleri)
-- Hatalı/test kayıtlarını onayla silme
-- Üstte özet sayaçlar, JSON uç noktası: `GET /api/tickets`
+- Durum güncelleme (Açık → İşlemde → Çözüldü), sorumlu atama, talep düzenleme, onaylı silme
+- **Talep içi canlı sohbet:** çalışan ve IT aynı talep sayfasında yazışır; sayfa yenilemeden 3 saniyede bir güncellenir. Durum/öncelik/sorumlu değişimleri sohbette sistem notu olarak görünür
+- **Bildirimler:** üstte zil; yeni talep, yeni mesaj, durum değişimi ve sorumlu atamasında ilgili kişiye bildirim gider
+- **IT paneli (`/dashboard`):** durum dağılımı, son 7 gün grafiği, kategori/öncelik/sorumlu dağılımı, ortalama çözüm süresi
+- **Çalışma saatleri:** üst çubukta hafta içi 09.00 – 18.00 ve anlık açık/kapalı durumu; mesai dışında çalışana bilgi notu çıkar
+- Üstte özet sayaçlar, JSON uç noktası (`GET /api/tickets`, yalnızca IT)
 - Mobil uyumlu (dar ekranda tablo kartlara dönüşür)
 
 ## Yerelde çalıştırma

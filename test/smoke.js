@@ -4,7 +4,7 @@ process.env.USER_PASSWORD = 'user-test-parola';
 const assert = require('assert');
 const { newDb } = require('pg-mem');
 const { init } = require('../db');
-const { createApp } = require('../app');
+const { createApp, workStatus } = require('../app');
 
 (async () => {
   const { Pool } = newDb().adapters.createPg();
@@ -29,6 +29,7 @@ const { createApp } = require('../app');
     return {
       get: p => req('GET', p),
       post: (p, b) => req('POST', p, b || {}),
+      cookie: () => cookie,
       login: async (u, pw) => (await req('POST', '/login', { username: u, password: pw }))
     };
   };
@@ -69,7 +70,7 @@ const { createApp } = require('../app');
   r = await it.post('/tickets/' + id, { title: 'Toplantı odası projeksiyon', category: 'Donanım', priority: 'Acil', requester: 'Test Kullanıcı', description: 'Projeksiyon görüntü vermiyor.' });
   assert.equal(r.status, 302); html = await (await it.get('/tickets/' + id)).text(); assert(html.includes('Yüksek → Acil')); ok('IT düzenler');
   assert.equal((await it.post('/tickets/' + id + '/status', { status: 'Hatalı' })).status, 400); ok('geçersiz durum reddedildi');
-  assert.equal((await (await it.get('/api/tickets')).json()).length, 6); ok('IT json api');
+  assert.equal((await (await it.get('/api/tickets')).json()).length, 7); ok('IT json api');
 
   // --- Normal kullanıcı (depo) ---
   const depo = client();
@@ -109,6 +110,63 @@ const { createApp } = require('../app');
   const demoSrv = createApp(pool, { secret: 's', demo: [{ username: 'it', label: 'IT Destek', role: 'it', password: 'x' }] }).listen(0);
   html = await (await fetch('http://localhost:' + demoSrv.address().port + '/login')).text();
   assert(html.includes('Örnek hesaplar') && html.includes('data-u="it"')); demoSrv.close(); ok('demo kutusu açılınca görünür');
+
+  // --- Çalışma saatleri ---
+  html = await (await depo.get('/')).text();
+  assert(html.includes('Çalışma saatleri') && html.includes('09.00 – 18.00')); ok('üst çubukta çalışma saati');
+  assert.equal(workStatus(new Date('2026-12-02T07:00:00Z')).open, true);   // Çarşamba 10:00 (TR)
+  assert.equal(workStatus(new Date('2026-12-02T16:00:00Z')).open, false);  // Çarşamba 19:00 (TR)
+  assert.equal(workStatus(new Date('2026-12-02T05:30:00Z')).open, false);  // Çarşamba 08:30 (TR)
+  assert.equal(workStatus(new Date('2026-12-05T08:00:00Z')).open, false);  // Cumartesi 11:00 (TR)
+  assert.equal(workStatus(new Date('2026-12-02T14:59:00Z')).open, true);   // 17:59 (TR) açık
+  assert.equal(workStatus(new Date('2026-12-02T15:00:00Z')).open, false);  // 18:00 (TR) kapalı
+  ok('mesai saati hesabı (09.00–18.00, hafta içi)');
+
+  // --- Canlı sohbet + bildirimler ---
+  const cnt = async c => (await (await c.get('/notifications/count')).json()).count;
+  const itBefore = await cnt(it), depoBefore = await cnt(depo);
+  r = await depo.post('/tickets/1/messages', { body: '   ' }); assert.equal(r.status, 400); ok('boş mesaj reddedildi');
+  r = await fetch(base + '/tickets/1/messages', { method: 'POST', headers: { 'Content-Type': 'application/json', cookie: depo.cookie() }, body: JSON.stringify({ body: 'Bilgisayar hâlâ açılmıyor.' }) });
+  let j = await r.json(); assert.equal(r.status, 200); assert(j.message.mine && j.message.body.includes('hâlâ')); ok('çalışan sohbet mesajı gönderir (JSON)');
+  assert.equal(await cnt(it), itBefore + 1); ok('IT bildirim alır');
+  let list = await (await it.get('/notifications/list')).json();
+  assert(list.items[0].text.includes('Depo Birimi: yeni mesaj') && list.items[0].read === false); ok('bildirim listesi');
+
+  r = await fetch(base + '/tickets/1/messages', { method: 'POST', headers: { 'Content-Type': 'application/json', cookie: it.cookie() }, body: JSON.stringify({ body: 'Yarın sabah gelip bakacağız.' }) });
+  assert.equal(r.status, 200);
+  assert.equal(await cnt(depo), depoBefore + 1); ok('IT yanıtı → çalışan bildirim alır');
+
+  j = await (await depo.get('/tickets/1/messages?after=0')).json();
+  assert(j.messages.some(m => m.body.includes('hâlâ') && m.mine) && j.messages.some(m => m.body.includes('Yarın sabah') && !m.mine) && j.status === 'Açık'); ok('mesaj listesi: mine / karşı taraf');
+  const lastId = j.messages[j.messages.length - 1].id;
+  j = await (await depo.get('/tickets/1/messages?after=' + lastId)).json(); assert.equal(j.messages.length, 0); ok('after= yalnızca yeni mesajları getirir');
+  assert.equal((await depo.get('/tickets/2/messages')).status, 404);
+  assert.equal((await depo.post('/tickets/2/messages', { body: 'x' })).status, 404); ok('başkasının sohbetine erişilemez');
+
+  await it.post('/tickets/1/status', { status: 'İşlemde' });
+  list = await (await depo.get('/notifications/list')).json();
+  assert(list.items[0].text.includes('durumu güncellendi: Açık → İşlemde')); ok('durum değişimi çalışana bildirilir');
+  await it.post('/tickets/3/assign', { assignee_id: '1' });
+  const ikc = client(); await ikc.login('ik', 'user-test-parola');
+  list = await (await ikc.get('/notifications/list')).json();
+  assert(list.items.some(i => i.text.includes('sorumlu atandı: Ayşe Demir'))); ok('atama çalışana bildirilir');
+
+  html = await (await depo.get('/tickets/1')).text(); assert(html.includes('hâlâ açılmıyor') && html.includes('data-ticket="1"')); ok('detay sayfası sohbeti basar');
+  const nid = list.items[0].id;
+  r = await ikc.get('/notifications/' + nid + '/open'); assert.equal(r.status, 302); assert(r.headers.get('location').startsWith('/tickets/'));
+  assert.equal((await ikc.get('/notifications/' + nid + '/open')).status, 302); ok('bildirim açılır ve okundu olur');
+  await ikc.post('/notifications/read-all'); assert.equal(await cnt(ikc), 0); ok('tümünü okundu yap');
+
+  // --- Çözüm süresi + IT paneli ---
+  await it.post('/tickets/1/status', { status: 'Çözüldü' });
+  let row = (await pool.query('SELECT resolved_at FROM tickets WHERE id = 1')).rows[0]; assert(row.resolved_at); 
+  await it.post('/tickets/1/status', { status: 'Açık' });
+  row = (await pool.query('SELECT resolved_at FROM tickets WHERE id = 1')).rows[0]; assert.equal(row.resolved_at, null); ok('resolved_at işaretlenir ve geri alınır');
+  r = await it.get('/dashboard'); html = await r.text();
+  assert.equal(r.status, 200); assert(html.includes('Raporlar') && html.includes('Kategoriye göre') && html.includes('Sorumlu başına') && !html.includes('>—<')); ok('IT paneli grafikleri');
+  assert.equal((await depo.get('/dashboard')).status, 403); ok('çalışan panele giremez');
+  html = await (await it.get('/')).text(); assert(html.includes('href="/dashboard"')); 
+  html = await (await depo.get('/')).text(); assert(!html.includes('href="/dashboard"')); ok('Panel menüsü yalnızca IT\'de');
 
   // --- Silme ve çıkış ---
   r = await it.post('/tickets/' + id + '/delete'); assert.equal(r.status, 302);
