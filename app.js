@@ -452,6 +452,21 @@ function createApp(pool, opts = {}) {
     res.json(r.rows);
   }));
 
+  // ---- API Routes (Genişletilmiş özellikler) ----
+  try {
+    const { createAPIRoutes } = require('./routes/api');
+    app.use('/api', createAPIRoutes(pool));
+    console.log('✓ API route\'ları yüklendi');
+  } catch (err) {
+    console.warn('⚠️  API route\'ları yüklenemedi:', err.message);
+  }
+
+  // ---- Statik dosya sunumu (uploads) ----
+  const uploadsPath = process.env.UPLOAD_DIR || path.join(__dirname, 'uploads');
+  if (fs.existsSync(uploadsPath)) {
+    app.use('/uploads', express.static(uploadsPath));
+  }
+
   app.use((req, res) => res.status(404).render('404'));
   // eslint-disable-next-line no-unused-vars
   app.use((err, req, res, next) => {

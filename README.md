@@ -1,59 +1,375 @@
-# Talep Masası — Ticket Yönetim Sistemi
+# Talep Masası - Kurumsal IT Destek ve İş Takip Sistemi
 
-BİLP2135 Web ve İnternet Programcılığı II dönem projesi. Şirket içi IT / Operasyon ve destek ekipleri için destek talebi (ticket) takip sistemi.
+Gelişmiş özelliklerle donatılmış, enterprise seviye IT destek ve operasyon yönetim sistemi.
 
-**Teknoloji:** Node.js, Express, EJS, PostgreSQL (`pg`)
+## 🎯 Özellikler
 
-## Bağlantılar
-- **Canlı web sitesi:** CANLI_SITE_LINKI_BURAYA
-- **GitHub repository:** GITHUB_REPO_LINKI_BURAYA
-- **Müşteri brief'i ve onay kanıtı:** [`docs/musteri-briefi.md`](docs/musteri-briefi.md)
-- **Veritabanı şeması:** [`database/schema.sql`](database/schema.sql) (örnek veri: [`database/sample-data.sql`](database/sample-data.sql))
+### 1. Temel Modüller
+- ✅ **Talep Yönetimi**: Oluşturma, düzenleme, durum takibi
+- ✅ **Kullanıcı Rolleri**: Admin, IT Destek, Yönetici, Standart Kullanıcı
+- ✅ **Bildirim Sistemi**: Gerçek zamanlı bildirimler
+- ✅ **Oturum Yönetimi**: Güvenli kimlik doğrulama
 
-Öğrenci: Can İnci — BİLP2135 Web ve İnternet Programcılığı II
+### 2. Kategori ve Form Yönetimi
+- ✅ **Hiyerarşik Kategoriler**: Ana kategori + alt kategoriler
+- ✅ **Dinamik Form Alanları**: Kategoriye özel ek alanlar
+- ✅ **Kategori Bazlı Yönlendirme**: Otomatik uzman ataması
 
-## Hesaplar ve yetkiler
-Giriş zorunludur. İlk açılışta şu hesaplar oluşur (parolalar ortam değişkenlerinden gelir, repoda yoktur):
+### 3. Dosya Yönetimi
+- ✅ **Çoklu Dosya Yükleme**: Her talebe 5'e kadar dosya (10 MB/dosya)
+- ✅ **Desteklenen Formatlar**: Resim, PDF, Office, CSV, ZIP
+- ✅ **Güvenli Depolama**: Talep bazlı klasörleme
+- ✅ **Önizleme**: Dosya türüne göre ikon ve boyut gösterimi
 
-| Kullanıcı adı | Rol | Parola değişkeni | Yetkiler |
-|---|---|---|---|
-| `it` | IT | `IT_PASSWORD` | Tüm talepleri görür; talebi düzenler, durum değiştirir, sorumlu atar, siler; not ekler |
-| `depo`, `muhasebe`, `ik` | Kullanıcı | `USER_PASSWORD` | Talep açar; yalnızca kendi taleplerini görür ve not ekler |
+### 4. İç Notlar ve Hazır Yanıtlar
+- ✅ **İç Notlar**: Sadece IT ekibinin görebildiği notlar
+- ✅ **Hazır Yanıt Şablonları**: Sık sorulan sorular için şablonlar
+- ✅ **Shortcut Desteği**: Hızlı erişim için kısayollar
+- ✅ **Kullanım İstatistikleri**: En çok kullanılan şablonlar
 
-`SHOW_DEMO_ACCOUNTS=true` verilirse giriş ekranında örnek hesaplar görünür ve tek tıkla giriş yapılır (yalnızca sunum içindir; parolalar ortam değişkenlerinden okunur, repoda yoktur). IT hesabı "IT Yönetim Paneli" görünümünü (atanmamış talep sayacı, yönetim butonları), çalışan hesapları ise sade karşılama ekranını görür.
+### 5. Bilgi Bankası (KB)
+- ✅ **Self-Servis Portal**: Kullanıcılar kendi çözümlerini bulabilir
+- ✅ **Makale Yönetimi**: Yayınlama, taslak, kategorizasyon
+- ✅ **Arama Motoru**: Türkçe full-text search
+- ✅ **Oy Sistemi**: Faydalı/faydasız değerlendirme
+- ✅ **İlgili Makale Önerileri**: Talep başlığına göre otomatik öneriler
 
-`SESSION_SECRET`: oturum çerezlerini imzalayan uzun rastgele metin. Parolalar veritabanında scrypt ile özetlenmiş saklanır. Hesaplar yalnızca `users` tablosu boşken oluşturulur; parola değişkenlerini sonradan değiştirmek mevcut hesapları etkilemez.
+### 6. SLA (Service Level Agreement) Takibi
+- ✅ **Öncelik Bazlı SLA**: Acil, Yüksek, Normal, Düşük
+- ✅ **İlk Yanıt Süresi**: İlk yanıt hedefi takibi
+- ✅ **Çözüm Süresi**: Toplam çözüm süresi hedefi
+- ✅ **Çalışma Saatleri**: Sadece mesai saatlerini sayma
+- ✅ **Otomatik Uyarılar**: SLA dolmak üzereyken bildirim
+- ✅ **İhlal Kayıtları**: SLA ihlal geçmişi
 
-## Özellikler
-- Talep oluşturma (konu, kategori, öncelik, talep sahibi, açıklama) ve sunucu tarafı doğrulama
-- Listeleme; durum, öncelik, kategori, sorumlu filtresi; arama; önceliğe göre sıralama
-- Durum güncelleme (Açık → İşlemde → Çözüldü), sorumlu atama, talep düzenleme, onaylı silme
-- **Talep içi canlı sohbet:** çalışan ve IT aynı talep sayfasında yazışır; sayfa yenilemeden 3 saniyede bir güncellenir. Durum/öncelik/sorumlu değişimleri sohbette sistem notu olarak görünür
-- **Bildirimler:** üstte zil; yeni talep, yeni mesaj, durum değişimi ve sorumlu atamasında ilgili kişiye bildirim gider
-- **IT paneli (`/dashboard`):** durum dağılımı, son 7 gün grafiği, kategori/öncelik/sorumlu dağılımı, ortalama çözüm süresi
-- **Çalışma saatleri:** üst çubukta hafta içi 09.00 – 18.00 ve anlık açık/kapalı durumu; mesai dışında çalışana bilgi notu çıkar
-- Üstte özet sayaçlar, JSON uç noktası (`GET /api/tickets`, yalnızca IT)
-- Mobil uyumlu (dar ekranda tablo kartlara dönüşür)
+### 7. Varlık Yönetimi (Asset Management)
+- ✅ **Envanter Takibi**: Bilgisayar, yazıcı, POS, ağ ekipmanları
+- ✅ **Kullanıcı Atama**: Zimmet yönetimi
+- ✅ **Garanti Takibi**: Yakında dolacak garantiler için uyarı
+- ✅ **Talep İlişkilendirme**: Varlık ile talep geçmişi
+- ✅ **Seri No ve Asset Tag**: Benzersiz tanımlama
 
-## Yerelde çalıştırma
-Gereksinimler: Node.js 20+ (LTS) ve bir PostgreSQL veritabanı (yerel veya [Neon](https://neon.tech)).
+### 8. Zaman Takibi (Time Tracking)
+- ✅ **Talep Bazlı Zaman Kaydı**: Her talebe harcanan süre
+- ✅ **Kullanıcı Bazlı Raporlar**: Agent performans ölçümü
+- ✅ **Faturalandırılabilir/Faturalandırılamaz**: İki ayrı süre türü
+- ✅ **Timesheet**: Günlük, haftalık zaman çizelgeleri
+- ✅ **Kategori Dağılımı**: Hangi alanlara ne kadar zaman harcanıyor
+
+### 9. Audit Log (Denetim Kaydı)
+- ✅ **Tüm İşlem Geçmişi**: Her değişiklik kayıt altında
+- ✅ **Kullanıcı Takibi**: Kim, ne, ne zaman
+- ✅ **IP ve User Agent**: Güvenlik için detaylı log
+- ✅ **Eski/Yeni Değer**: Değişiklik öncesi ve sonrası
+
+### 10. Raporlama ve Analitik
+- ✅ **Dashboard**: Özet istatistikler ve grafikler
+- ✅ **Kategori Raporu**: Kategori bazlı dağılım
+- ✅ **Agent Performansı**: Çözüm süreleri, SLA uyumu
+- ✅ **Trend Analizi**: Günlük/haftalık/aylık trendler
+- ✅ **Departman/Lokasyon**: Birim bazlı yoğunluk
+- ✅ **SLA Uyum Raporu**: Hedef karşılama oranı
+- ✅ **Memnuniyet Anketi**: Kullanıcı geri bildirimleri
+- ✅ **CSV Export**: Raporları Excel'e aktarma
+
+### 11. E-posta Entegrasyonu
+- ✅ **Otomatik E-posta**: Durum değişikliklerinde bildirim
+- ✅ **Yeni Talep Bildirimi**: IT ekibine instant alert
+- ✅ **Atama Bildirimi**: Sorumluya e-posta
+- ✅ **Yorum Bildirimi**: Yeni yorum eklendiğinde
+- ✅ **SLA Uyarıları**: Süre dolmak üzereyken
+- ✅ **Memnuniyet Anketi**: Talep çözüldüğünde anket
+
+### 12. Webhook Entegrasyonları
+- ✅ **Microsoft Teams**: Webhook ile bildirim gönderme
+- ✅ **Slack**: Kanal bazlı bildirimler
+- ✅ **Özel Webhook**: Generic JSON payload
+- ✅ **Olay Bazlı Tetikleme**: Ticket oluşturma, durum değişimi vb.
+- ✅ **Test Modu**: Entegrasyon testi
+
+### 13. Gelişmiş Arama ve Filtreleme
+- ✅ **Full-Text Search**: Türkçe desteği ile içerik araması
+- ✅ **Çoklu Filtre**: Durum, öncelik, kategori, tarih, SLA
+- ✅ **Kayıtlı Aramalar**: Sık kullanılan filtreleri kaydetme
+- ✅ **Hızlı Filtreler**: "Benim açık taleplerim", "Acil", "Atanmamış"
+- ✅ **Benzer Talep Bulma**: İlgili talepleri gösterme
+
+### 14. Toplu İşlemler
+- ✅ **Toplu Durum Değiştirme**: Çoklu talebin durumunu güncelleme
+- ✅ **Toplu Atama**: Birden fazla talebi tek seferde atama
+- ✅ **Toplu Öncelik**: Öncelik toplu güncelleme
+- ✅ **Toplu Etiketleme**: Tag ekleme/çıkarma
+- ✅ **Toplu Export**: Seçili talepleri CSV'ye aktarma
+- ✅ **Toplu Silme/Geri Yükleme**: Soft delete
+
+### 15. Çok Lokasyonlu Yapı
+- ✅ **Lokasyon Yönetimi**: Mağaza, ofis, depo takibi
+- ✅ **Departman Yönetimi**: Birim bazlı SLA politikaları
+- ✅ **Lokasyon Bazlı Raporlar**: Şube performans analizi
+
+## 📦 Kurulum
+
+### Gereksinimler
+- Node.js 20+
+- PostgreSQL 14+
+- 100 MB disk alanı (upload klasörü için daha fazla)
+
+### Adımlar
+
+1. **Projeyi klonlayın**
+```bash
+git clone <repo-url>
+cd talep-masasi
+```
+
+2. **Bağımlılıkları yükleyin**
 ```bash
 npm install
-cp .env.example .env        # DATABASE_URL, SESSION_SECRET ve parolaları doldur
-npm run dev
 ```
-Tablolar ve örnek veriler ilk açılışta otomatik oluşur. Test: `npm test` (veritabanı gerektirmez).
 
-## Canlıya alma (ücretsiz)
-1. **Veritabanı:** [neon.tech](https://neon.tech) → yeni proje → *Connection string* kopyala.
-2. **GitHub:** projeyi yeni bir repoya gönder (`.env` zaten `.gitignore` içinde, parola repoda görünmez).
-3. **Render:** [render.com](https://render.com) → New → Web Service → GitHub reposunu seç.
-   - Build Command: `npm install`
-   - Start Command: `npm start`
-   - Environment → `DATABASE_URL` = Neon bağlantı adresi; ayrıca `SESSION_SECRET`, `IT_PASSWORD`, `USER_PASSWORD` değişkenlerini ekle
-4. Yayın adresi (`https://....onrender.com`) teslim edilecek canlı URL'dir. `/health` açılıyorsa uygulama ayakta demektir.
+3. **Çevre değişkenlerini ayarlayın**
+```bash
+cp .env.example .env
+```
 
-> Render ücretsiz planda uygulama boştayken uyur; ilk istek ~30–60 sn sürebilir. Sunumdan önce siteyi bir kez açın.
+`.env` dosyasını düzenleyin:
+```env
+DATABASE_URL=postgresql://user:pass@localhost:5432/talepmasasi
+SESSION_SECRET=random-secret-key-here
+PORT=3000
 
-## Logo
-Troy logosunu `public/` klasörüne `logo.png` (veya `logo.svg`, `logo.webp`, `logo.jpg`) adıyla koy. Sol üstte ve sekme ikonunda otomatik görünür. Dosya yoksa "TROY" yazısı gösterilir.
+# Opsiyonel
+UPLOAD_DIR=./uploads
+MAX_FILE_SIZE=10485760
+APP_URL=http://localhost:3000
+
+# Demo hesaplar (sunum için)
+SHOW_DEMO_ACCOUNTS=true
+IT_PASSWORD=demo123
+USER_PASSWORD=demo123
+```
+
+4. **Veritabanını başlatın**
+```bash
+npm run init-extended
+```
+
+5. **Uygulamayı başlatın**
+```bash
+npm start
+```
+
+Uygulama `http://localhost:3000` adresinde çalışacak.
+
+## 🔐 Demo Hesaplar
+
+Sunum ve test için hazır hesaplar:
+
+| Kullanıcı | Şifre | Rol | Açıklama |
+|-----------|-------|-----|----------|
+| `it` | demo123 | IT Destek | Tüm yetkilere sahip |
+| `depo` | demo123 | Kullanıcı | Depo birimi |
+| `muhasebe` | demo123 | Kullanıcı | Muhasebe birimi |
+| `ik` | demo123 | Kullanıcı | İK birimi |
+
+## 🏗️ Proje Yapısı
+
+```
+talep-masasi/
+├── app.js                  # Ana uygulama (route tanımları)
+├── server.js               # HTTP sunucu
+├── auth.js                 # Kimlik doğrulama
+├── db.js                   # Temel veritabanı (eski)
+├── db-extended.js          # Genişletilmiş veritabanı
+├── lib/                    # İş mantığı modülleri
+│   ├── advanced-search.js  # Gelişmiş arama ve toplu işlemler
+│   ├── assets.js           # Varlık yönetimi
+│   ├── audit.js            # Denetim kaydı
+│   ├── canned-responses.js # Hazır yanıtlar
+│   ├── categories.js       # Kategori yönetimi
+│   ├── email.js            # E-posta şablonları
+│   ├── file-upload.js      # Dosya yükleme
+│   ├── knowledge-base.js   # Bilgi bankası
+│   ├── reports.js          # Raporlama
+│   ├── sla.js              # SLA takibi
+│   ├── time-tracking.js    # Zaman takibi
+│   └── webhooks.js         # Webhook entegrasyonları
+├── middleware/
+│   └── upload.js           # Multer dosya yükleme
+├── routes/
+│   └── api.js              # API endpoint'leri
+├── views/                  # EJS şablonları
+│   ├── dashboard.ejs       # Ana dashboard
+│   ├── form.ejs            # Talep formu
+│   ├── detail.ejs          # Talep detayı
+│   ├── login.ejs           # Giriş ekranı
+│   └── partials/           # Ortak bileşenler
+├── database/               # SQL şemaları
+│   ├── schema.sql          # Temel şema
+│   └── schema-extended.sql # Genişletilmiş şema
+├── scripts/
+│   └── init-extended.js    # Veritabanı başlatma
+└── uploads/                # Yüklenen dosyalar
+```
+
+## 🔧 API Kullanımı
+
+### Kategoriler
+```javascript
+GET  /api/categories                  // Kategori ağacı
+GET  /api/categories/:id/fields       // Kategori özel alanları
+POST /api/categories                  // Yeni kategori (IT only)
+```
+
+### Dosya Yükleme
+```javascript
+POST   /api/tickets/:id/attachments   // Dosya yükle (multipart/form-data)
+GET    /api/tickets/:id/attachments   // Talep dosyalarını listele
+DELETE /api/attachments/:id           // Dosya sil
+```
+
+### Hazır Yanıtlar
+```javascript
+GET    /api/canned-responses          // Tümünü listele
+GET    /api/canned-responses/search?q=  // Ara
+POST   /api/canned-responses          // Yeni şablon
+PUT    /api/canned-responses/:id      // Güncelle
+DELETE /api/canned-responses/:id      // Sil
+```
+
+### Bilgi Bankası
+```javascript
+GET  /api/kb/articles                 // Makaleleri listele
+GET  /api/kb/articles/search?q=       // Makale ara
+GET  /api/kb/articles/:slug           // Makale detayı
+POST /api/kb/articles                 // Yeni makale (IT only)
+POST /api/kb/articles/:id/vote        // Faydalı/faydasız oy
+```
+
+### Varlık Yönetimi
+```javascript
+GET  /api/assets                      // Varlık listesi
+GET  /api/assets/search?q=            // Varlık ara
+GET  /api/assets/:id                  // Varlık detayı
+POST /api/assets                      // Yeni varlık
+PUT  /api/assets/:id                  // Güncelle
+```
+
+### Zaman Takibi
+```javascript
+GET  /api/tickets/:id/time            // Zaman kayıtları
+POST /api/tickets/:id/time            // Zaman kaydı ekle
+```
+
+### Raporlar
+```javascript
+GET /api/reports/dashboard?start_date=&end_date=  // Dashboard verileri
+GET /api/reports/trend?group_by=day               // Trend analizi
+```
+
+### Gelişmiş Arama
+```javascript
+POST /api/search                      // Gelişmiş arama
+     Body: { query: "...", filters: {...} }
+```
+
+### Toplu İşlemler
+```javascript
+POST /api/tickets/bulk/status         // Toplu durum değişikliği
+     Body: { ticket_ids: [1,2,3], status: "Çözüldü" }
+
+POST /api/tickets/bulk/assign         // Toplu atama
+     Body: { ticket_ids: [1,2,3], assignee_id: 1 }
+```
+
+### Entegrasyonlar
+```javascript
+GET  /api/integrations                // Entegrasyon listesi
+POST /api/integrations                // Yeni entegrasyon
+POST /api/integrations/:id/test       // Test et
+```
+
+## 🎨 Özelleştirme
+
+### Yeni Kategori Ekleme
+```sql
+INSERT INTO categories (name, description, icon, sort_order)
+VALUES ('Yeni Kategori', 'Açıklama', '🔧', 10);
+```
+
+### SLA Politikası Tanımlama
+```sql
+INSERT INTO sla_policies (name, priority, first_response_minutes, resolution_minutes)
+VALUES ('Kritik Destek', 'Acil', 10, 60);
+```
+
+### Webhook Entegrasyonu
+```javascript
+// Teams webhook örneği
+POST /api/integrations
+{
+  "name": "teams-critical",
+  "type": "teams",
+  "config": {
+    "webhook_url": "https://outlook.office.com/webhook/..."
+  },
+  "events": ["ticket_created", "sla_breach"],
+  "is_active": true
+}
+```
+
+## 📊 Veritabanı Şeması
+
+Toplam **25+ tablo**:
+- `tickets`, `comments`, `users`, `agents`
+- `categories`, `category_fields`
+- `attachments`
+- `canned_responses`
+- `kb_articles`, `kb_ticket_relations`
+- `sla_policies`, `sla_breaches`
+- `assets`, `asset_tickets`
+- `time_entries`
+- `audit_logs`
+- `integrations`, `email_tickets`
+- `saved_reports`, `satisfaction_surveys`
+- `workflow_rules`
+- `locations`, `departments`
+- `notifications`
+
+## 🚀 Performans
+
+- **Postgres Full-Text Search**: Türkçe dil desteği ile hızlı arama
+- **Index Optimizasyonu**: Kritik alanlarda index'ler
+- **JSONB Kullanımı**: Özel alanlar için esnek yapı
+- **Connection Pooling**: pg Pool kullanımı
+
+## 🔒 Güvenlik
+
+- ✅ Şifre hashleme (scrypt)
+- ✅ SQL injection koruması (parameterized queries)
+- ✅ Session yönetimi (express-session)
+- ✅ Dosya upload güvenliği (mime type kontrolü, boyut sınırı)
+- ✅ Rol bazlı yetkilendirme (RBAC)
+- ✅ Audit logging (tüm işlemler kayıt altında)
+
+## 📝 Lisans
+
+MIT License - Eğitim ve ticari kullanım için serbesttir.
+
+## 👥 Katkıda Bulunanlar
+
+BİLP2135 Web Programlama II - Dönem Projesi
+
+## 🐛 Bilinen Sorunlar ve İyileştirmeler
+
+- [ ] E-posta gönderimi (nodemailer entegrasyonu)
+- [ ] Gerçek zamanlı bildirimler (WebSocket/SSE)
+- [ ] Çoklu dil desteği (i18n)
+- [ ] Dark mode
+- [ ] Mobil uygulama API'leri
+- [ ] Excel export (yerine CSV var)
+- [ ] Otomatik backup sistemi
+
+## 📞 Destek
+
+Sorularınız için issue açabilir veya pull request gönderebilirsiniz.
