@@ -1,5 +1,5 @@
 const { createPool } = require('./db');
-const { initExtended, seedExtendedData } = require('./db-extended');
+const { init } = require('./db');
 const { createApp } = require('./app');
 
 (async () => {
@@ -11,16 +11,9 @@ const { createApp } = require('./app');
 
   const pool = createPool();
 
-  // Genişletilmiş veritabanını başlat
-  console.log('📊 Veritabanı şeması kontrol ediliyor...');
-  await initExtended(pool);
-
-  // Başlangıç verilerini kontrol et ve ekle
-  const categoryCount = await pool.query('SELECT COUNT(*) as n FROM categories');
-  if (Number(categoryCount.rows[0].n) === 0) {
-    console.log('🌱 Başlangıç verileri ekleniyor...');
-    await seedExtendedData(pool);
-  }
+  // Önce temel veritabanını başlat
+  console.log('📊 Temel veritabanı şeması kontrol ediliyor...');
+  await init(pool);
 
   const port = process.env.PORT || 3000;
   const app = createApp(pool);
@@ -28,21 +21,8 @@ const { createApp } = require('./app');
   app.listen(port, () => {
     console.log('\n✅ Talep Masası hazır!');
     console.log(`\n🌐 Uygulama çalışıyor: http://localhost:${port}`);
-    console.log('\n📋 Kullanılabilir özellikler:');
-    console.log('  • Talep yönetimi (oluşturma, düzenleme, durum takibi)');
-    console.log('  • Kategori sistemi (ana + alt kategoriler)');
-    console.log('  • Dosya yükleme (her talebe çoklu dosya)');
-    console.log('  • İç notlar (sadece IT görsün)');
-    console.log('  • Hazır yanıt şablonları');
-    console.log('  • Bilgi bankası (self-servis)');
-    console.log('  • SLA takibi ve uyarıları');
-    console.log('  • Varlık yönetimi');
-    console.log('  • Zaman takibi');
-    console.log('  • Audit log (tüm işlem geçmişi)');
-    console.log('  • Webhook entegrasyonları (Teams/Slack)');
-    console.log('  • Raporlama ve analitik');
-    console.log('  • Gelişmiş arama ve filtreleme');
-    console.log('  • Toplu işlemler\n');
+    console.log('\n⚠️  NOT: Genişletilmiş özellikleri kullanmak için:');
+    console.log('   npm run init-extended\n');
   });
 })().catch(err => {
   console.error('❌ Başlatma hatası:', err);

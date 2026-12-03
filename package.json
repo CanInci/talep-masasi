@@ -4,10 +4,10 @@
   "description": "Kurumsal IT / Operasyon ekipleri için gelişmiş ticket yönetim sistemi — BİLP2135 Web II dönem projesi",
   "main": "server.js",
   "scripts": {
-    "start": "node server.js",
+    "start": "node --env-file=.env server.js",
     "dev": "node --env-file=.env server.js",
     "test": "node test/smoke.js",
-    "init-extended": "node scripts/init-extended.js"
+    "init-extended": "node --env-file=.env scripts/init-extended.js"
   },
   "engines": { "node": ">=20" },
   "license": "MIT",
