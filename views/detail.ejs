@@ -1,16 +1,18 @@
 <%- include('partials/header', { title: code(t.id), nav: 'list' }) %>
-<p class="crumb"><a href="/">Talepler</a> / <span class="mono"><%= code(t.id) %></span></p>
+<p class="crumb"><a href="/"><%= isIT ? 'Tüm talepler' : 'Taleplerim' %></a> / <span class="mono"><%= code(t.id) %></span></p>
 
 <% if (msg) { %><div class="flash" role="status"><%= msg %></div><% } %>
 
 <div class="page-head">
   <h1><%= t.title %></h1>
+  <% if (isIT) { %>
   <div class="head-actions">
     <a class="btn" href="/tickets/<%= t.id %>/edit">Düzenle</a>
     <form method="post" action="/tickets/<%= t.id %>/delete" data-confirm="Bu talep kalıcı olarak silinecek. Devam edilsin mi?">
       <button class="btn danger" type="submit">Sil</button>
     </form>
   </div>
+  <% } %>
 </div>
 
 <div class="detail-grid">
@@ -21,6 +23,7 @@
 
   <aside class="card meta p-<%= slug(t.priority) %>">
     <h2>Durum</h2>
+    <% if (isIT) { %>
     <form method="post" action="/tickets/<%= t.id %>/status" class="seg" role="group" aria-label="Durumu değiştir">
       <% STATUSES.forEach(s => { %>
         <button name="status" value="<%= s %>" type="submit" class="seg-<%= slug(s) %> <%= t.status === s ? 'on' : '' %>" aria-pressed="<%= t.status === s ? 'true' : 'false' %>"><%= s %></button>
@@ -35,6 +38,11 @@
       </select>
       <noscript><button class="btn" type="submit">Ata</button></noscript>
     </form>
+    <% } else { %>
+    <p class="status-read"><span class="tag st-<%= slug(t.status) %>"><i class="dot"></i><%= t.status %></span></p>
+    <h2>Sorumlu</h2>
+    <p class="status-read"><%= t.assignee_name || 'Henüz atanmadı' %></p>
+    <% } %>
 
     <dl>
       <dt>Öncelik</dt><dd><span class="tag pr-<%= slug(t.priority) %>"><i class="dot"></i><%= t.priority %></span></dd>
@@ -49,7 +57,6 @@
 <section class="card timeline">
   <h2>Notlar ve geçmiş</h2>
   <form method="post" action="/tickets/<%= t.id %>/comments" class="note-form">
-    <input name="author" maxlength="80" placeholder="Adınız" aria-label="Adınız">
     <textarea name="body" rows="2" maxlength="1000" required minlength="2" placeholder="Not ekleyin" aria-label="Not"></textarea>
     <button class="btn" type="submit">Not ekle</button>
   </form>

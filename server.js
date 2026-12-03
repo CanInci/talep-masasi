@@ -2,6 +2,7 @@ const { createPool, init } = require('./db');
 const { createApp } = require('./app');
 
 (async () => {
+  if (!process.env.SESSION_SECRET) console.warn('UYARI: SESSION_SECRET tanımlı değil; yeniden başlatmada oturumlar kapanır.');
   const pool = createPool();
   await init(pool);
   const port = process.env.PORT || 3000;

@@ -4,6 +4,26 @@ BİLP2135 Web ve İnternet Programcılığı II dönem projesi. Şirket içi IT 
 
 **Teknoloji:** Node.js, Express, EJS, PostgreSQL (`pg`)
 
+## Bağlantılar
+- **Canlı web sitesi:** CANLI_SITE_LINKI_BURAYA
+- **GitHub repository:** GITHUB_REPO_LINKI_BURAYA
+- **Müşteri brief'i ve onay kanıtı:** [`docs/musteri-briefi.md`](docs/musteri-briefi.md)
+- **Veritabanı şeması:** [`database/schema.sql`](database/schema.sql) (örnek veri: [`database/sample-data.sql`](database/sample-data.sql))
+
+Öğrenci: Can İnci — BİLP2135 Web ve İnternet Programcılığı II
+
+## Hesaplar ve yetkiler
+Giriş zorunludur. İlk açılışta şu hesaplar oluşur (parolalar ortam değişkenlerinden gelir, repoda yoktur):
+
+| Kullanıcı adı | Rol | Parola değişkeni | Yetkiler |
+|---|---|---|---|
+| `it` | IT | `IT_PASSWORD` | Tüm talepleri görür; talebi düzenler, durum değiştirir, sorumlu atar, siler; not ekler |
+| `depo`, `muhasebe`, `ik` | Kullanıcı | `USER_PASSWORD` | Talep açar; yalnızca kendi taleplerini görür ve not ekler |
+
+`SHOW_DEMO_ACCOUNTS=true` verilirse giriş ekranında örnek hesaplar görünür ve tek tıkla giriş yapılır (yalnızca sunum içindir; parolalar ortam değişkenlerinden okunur, repoda yoktur). IT hesabı "IT Yönetim Paneli" görünümünü (atanmamış talep sayacı, yönetim butonları), çalışan hesapları ise sade karşılama ekranını görür.
+
+`SESSION_SECRET`: oturum çerezlerini imzalayan uzun rastgele metin. Parolalar veritabanında scrypt ile özetlenmiş saklanır. Hesaplar yalnızca `users` tablosu boşken oluşturulur; parola değişkenlerini sonradan değiştirmek mevcut hesapları etkilemez.
+
 ## Özellikler
 - Talep oluşturma (konu, kategori, öncelik, talep sahibi, açıklama) ve sunucu tarafı doğrulama
 - Listeleme; durum, öncelik, kategori, sorumlu filtresi; arama; önceliğe göre sıralama
@@ -14,9 +34,10 @@ BİLP2135 Web ve İnternet Programcılığı II dönem projesi. Şirket içi IT 
 - Mobil uyumlu (dar ekranda tablo kartlara dönüşür)
 
 ## Yerelde çalıştırma
+Gereksinimler: Node.js 20+ (LTS) ve bir PostgreSQL veritabanı (yerel veya [Neon](https://neon.tech)).
 ```bash
 npm install
-cp .env.example .env        # DATABASE_URL değerini kendi PostgreSQL bilginle doldur
+cp .env.example .env        # DATABASE_URL, SESSION_SECRET ve parolaları doldur
 npm run dev
 ```
 Tablolar ve örnek veriler ilk açılışta otomatik oluşur. Test: `npm test` (veritabanı gerektirmez).
@@ -27,7 +48,7 @@ Tablolar ve örnek veriler ilk açılışta otomatik oluşur. Test: `npm test` (
 3. **Render:** [render.com](https://render.com) → New → Web Service → GitHub reposunu seç.
    - Build Command: `npm install`
    - Start Command: `npm start`
-   - Environment → `DATABASE_URL` = Neon bağlantı adresi
+   - Environment → `DATABASE_URL` = Neon bağlantı adresi; ayrıca `SESSION_SECRET`, `IT_PASSWORD`, `USER_PASSWORD` değişkenlerini ekle
 4. Yayın adresi (`https://....onrender.com`) teslim edilecek canlı URL'dir. `/health` açılıyorsa uygulama ayakta demektir.
 
 > Render ücretsiz planda uygulama boştayken uyur; ilk istek ~30–60 sn sürebilir. Sunumdan önce siteyi bir kez açın.

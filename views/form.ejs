@@ -14,7 +14,7 @@
     <% if (errors.title) { %><em><%= errors.title %></em><% } %>
   </label>
 
-  <div class="row">
+  <div class="row <%= isIT ? '' : 'two' %>">
     <label class="field <%= errors.category ? 'bad' : '' %>">
       <span>Kategori</span>
       <select name="category" required>
@@ -30,12 +30,15 @@
       </select>
       <% if (errors.priority) { %><em><%= errors.priority %></em><% } %>
     </label>
+    <% if (isIT) { %>
     <label class="field <%= errors.requester ? 'bad' : '' %>">
       <span>Talep sahibi</span>
       <input name="requester" maxlength="80" required minlength="2" value="<%= t.requester || '' %>" placeholder="Ad Soyad veya birim">
       <% if (errors.requester) { %><em><%= errors.requester %></em><% } %>
     </label>
+    <% } %>
   </div>
+  <% if (!isIT) { %><p class="hint">Talep sahibi: <b><%= user.full_name %></b></p><% } %>
 
   <label class="field <%= errors.description ? 'bad' : '' %>">
     <span>Açıklama</span>

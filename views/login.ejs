@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Giriş · Troy · Talep Masası</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/style.css">
+  <% if (logoFile) { %><link rel="icon" href="/<%= logoFile %>"><% } %>
+</head>
+<body class="login-page">
+  <main class="login-card">
+    <div class="logo-box">
+      <% if (logoFile) { %><img src="/<%= logoFile %>" alt="Troy"><% } else { %><span class="wordmark">TROY</span><% } %>
+    </div>
+    <h1>Talep Masası</h1>
+    <p class="sub">Devam etmek için hesabınızla giriş yapın.</p>
+
+    <% if (error) { %><div class="flash error" role="alert"><%= error %></div><% } %>
+
+    <form method="post" action="/login" class="login-form">
+      <label class="field">
+        <span>Kullanıcı adı</span>
+        <input name="username" value="<%= username %>" autocomplete="username" autocapitalize="none" required autofocus>
+      </label>
+      <label class="field">
+        <span>Parola</span>
+        <input name="password" type="password" autocomplete="current-password" required>
+      </label>
+      <button class="btn primary wide" type="submit">Giriş yap</button>
+    </form>
+
+    <% if (demo.length) { %>
+    <div class="demo">
+      <h2>Örnek hesaplar <small>(sunum modu)</small></h2>
+      <% demo.forEach(d => { %>
+        <button type="button" class="demo-acc" data-u="<%= d.username %>" data-p="<%= d.password %>">
+          <i class="av <%= d.role === 'it' ? 'it' : '' %>"><%= initials(d.label) %></i>
+          <span><b><%= d.label %></b><small><%= d.role === 'it' ? 'IT hesabı · tüm talepleri yönetir' : 'Çalışan · kendi taleplerini görür' %></small></span>
+        </button>
+      <% }) %>
+    </div>
+    <% } %>
+  </main>
+  <script src="/app.js"></script>
+</body>
+</html>

@@ -1,15 +1,26 @@
 <%- include('partials/header', { title: 'Talepler', nav: 'list' }) %>
+<% if (isIT) { %>
 <div class="page-head">
   <div>
-    <h1>Talepler</h1>
-    <p class="sub">Ekibin açık işlerini tek ekrandan takip edin.</p>
+    <span class="role-chip">IT Yönetim Paneli</span>
+    <h1>Tüm talepler</h1>
+    <p class="sub">Ekibin açık işlerini tek ekrandan takip edin, atayın ve çözün.</p>
   </div>
   <a class="btn primary" href="/tickets/new"><svg class="ic" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>Yeni talep</a>
 </div>
+<% } else { %>
+<section class="welcome">
+  <div>
+    <h1>Merhaba, <%= user.full_name %></h1>
+    <p>Bir sorun mu yaşıyorsunuz? Talebinizi oluşturun, IT ekibi sizinle ilgilensin. Aşağıdan taleplerinizin durumunu izleyebilirsiniz.</p>
+  </div>
+  <a class="btn light" href="/tickets/new"><svg class="ic" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>Destek talebi oluştur</a>
+</section>
+<% } %>
 
 <% if (msg) { %><div class="flash" role="status"><%= msg %></div><% } %>
 
-<section class="stats" aria-label="Özet">
+<section class="stats <%= isIT ? 'five' : '' %>" aria-label="Özet">
   <a class="stat s-acik" href="/?status=<%= encodeURIComponent('Açık') %>">
     <i class="stat-ic"><svg class="ic" viewBox="0 0 24 24"><path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.5 5h13L22 12v6a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2v-6z"/></svg></i>
     <span><b><%= stats['Açık'] %></b>Açık</span>
@@ -26,6 +37,12 @@
     <i class="stat-ic"><svg class="ic" viewBox="0 0 24 24"><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4M12 17h.01"/></svg></i>
     <span><b><%= urgent %></b>Çözülmemiş acil</span>
   </a>
+  <% if (isIT) { %>
+  <a class="stat s-atanmamis" href="/?assignee=none">
+    <i class="stat-ic"><svg class="ic" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-7 8-7s8 3 8 7"/></svg></i>
+    <span><b><%= unassigned %></b>Atanmamış</span>
+  </a>
+  <% } %>
 </section>
 
 <form class="filters" method="get" action="/">
@@ -42,11 +59,13 @@
     <option value="">Tüm kategoriler</option>
     <% CATEGORIES.forEach(s => { %><option <%= f.category === s ? 'selected' : '' %>><%= s %></option><% }) %>
   </select>
+  <% if (isIT) { %>
   <select name="assignee" aria-label="Sorumlu">
     <option value="">Tüm sorumlular</option>
     <option value="none" <%= f.assignee === 'none' ? 'selected' : '' %>>Atanmamış</option>
     <% agents.forEach(a => { %><option value="<%= a.id %>" <%= String(a.id) === f.assignee ? 'selected' : '' %>><%= a.name %></option><% }) %>
   </select>
+  <% } %>
   <select name="sort" aria-label="Sıralama">
     <option value="newest" <%= f.sort === 'newest' ? 'selected' : '' %>>En yeni önce</option>
     <option value="priority" <%= f.sort === 'priority' ? 'selected' : '' %>>Önceliğe göre</option>
