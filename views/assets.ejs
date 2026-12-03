@@ -1,0 +1,663 @@
+<%- include('partials/header', { title: 'Varlık Yönetimi', nav: 'assets' }) %>
+
+<div class="page-head">
+  <h1>🖥️ Varlık ve Envanter Yönetimi</h1>
+  <p class="sub">IT varlıkları, zimmetler ve bakım takibi</p>
+  <div class="head-actions">
+    <button class="btn primary" onclick="showAssetModal()">+ Yeni Varlık</button>
+    <button class="btn" onclick="exportAssets()">📥 Excel İndir</button>
+  </div>
+</div>
+
+<!-- Filtreler -->
+<section class="card">
+  <div class="filter-bar">
+    <input type="search" id="searchInput" placeholder="🔍 Varlık ara (tag, seri no, model...)" onkeyup="filterAssets()">
+
+    <select id="typeFilter" onchange="filterAssets()">
+      <option value="">Tüm Tipler</option>
+      <option value="Laptop">Laptop</option>
+      <option value="Desktop">Desktop</option>
+      <option value="Monitor">Monitör</option>
+      <option value="Printer">Yazıcı</option>
+      <option value="Phone">Telefon</option>
+      <option value="Tablet">Tablet</option>
+      <option value="Network">Ağ Cihazı</option>
+      <option value="Other">Diğer</option>
+    </select>
+
+    <select id="statusFilter" onchange="filterAssets()">
+      <option value="">Tüm Durumlar</option>
+      <option value="active">Aktif</option>
+      <option value="maintenance">Bakımda</option>
+      <option value="retired">Kullanım Dışı</option>
+      <option value="broken">Arızalı</option>
+    </select>
+
+    <select id="locationFilter" onchange="filterAssets()">
+      <option value="">Tüm Lokasyonlar</option>
+    </select>
+
+    <button class="btn ghost" onclick="resetFilters()">Filtreleri Temizle</button>
+  </div>
+</section>
+
+<!-- İstatistikler -->
+<div class="stats-cards">
+  <div class="stat-card">
+    <span class="stat-icon">💻</span>
+    <div>
+      <div class="stat-value" id="totalAssets">0</div>
+      <div class="stat-label">Toplam Varlık</div>
+    </div>
+  </div>
+  <div class="stat-card active">
+    <span class="stat-icon">✅</span>
+    <div>
+      <div class="stat-value" id="activeAssets">0</div>
+      <div class="stat-label">Aktif</div>
+    </div>
+  </div>
+  <div class="stat-card warning">
+    <span class="stat-icon">🔧</span>
+    <div>
+      <div class="stat-value" id="maintenanceAssets">0</div>
+      <div class="stat-label">Bakımda</div>
+    </div>
+  </div>
+  <div class="stat-card danger">
+    <span class="stat-icon">⚠️</span>
+    <div>
+      <div class="stat-value" id="expiringWarranty">0</div>
+      <div class="stat-label">Garantisi Dolacak</div>
+    </div>
+  </div>
+</div>
+
+<!-- Varlık Listesi -->
+<section class="card">
+  <div class="table-wrapper">
+    <table class="asset-table" id="assetTable">
+      <thead>
+        <tr>
+          <th>Asset Tag</th>
+          <th>Ad</th>
+          <th>Tip</th>
+          <th>Marka/Model</th>
+          <th>Seri No</th>
+          <th>Durum</th>
+          <th>Zimmetli</th>
+          <th>Lokasyon</th>
+          <th>Garanti</th>
+          <th>İşlemler</th>
+        </tr>
+      </thead>
+      <tbody id="assetTableBody">
+        <tr>
+          <td colspan="10" class="loading">Yükleniyor...</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<!-- Varlık Modal -->
+<div id="assetModal" class="modal">
+  <div class="modal-content large">
+    <div class="modal-header">
+      <h3 id="modalTitle">Yeni Varlık</h3>
+      <button class="modal-close" onclick="closeAssetModal()">×</button>
+    </div>
+    <form id="assetForm" onsubmit="saveAsset(event)">
+      <input type="hidden" id="assetId">
+
+      <div class="row three">
+        <label class="field">
+          <span>Asset Tag <strong>*</strong></span>
+          <input type="text" id="assetTag" required placeholder="TROY-LAP-001">
+        </label>
+
+        <label class="field">
+          <span>Ad <strong>*</strong></span>
+          <input type="text" id="assetName" required placeholder="MacBook Pro 14">
+        </label>
+
+        <label class="field">
+          <span>Tip <strong>*</strong></span>
+          <select id="assetType" required>
+            <option value="">Seçin</option>
+            <option value="Laptop">Laptop</option>
+            <option value="Desktop">Desktop</option>
+            <option value="Monitor">Monitör</option>
+            <option value="Printer">Yazıcı</option>
+            <option value="Phone">Telefon</option>
+            <option value="Tablet">Tablet</option>
+            <option value="Network">Ağ Cihazı</option>
+            <option value="Other">Diğer</option>
+          </select>
+        </label>
+      </div>
+
+      <div class="row three">
+        <label class="field">
+          <span>Marka</span>
+          <input type="text" id="assetBrand" placeholder="Apple">
+        </label>
+
+        <label class="field">
+          <span>Model</span>
+          <input type="text" id="assetModel" placeholder="MacBook Pro 14-inch M3">
+        </label>
+
+        <label class="field">
+          <span>Seri No</span>
+          <input type="text" id="serialNumber" placeholder="C02XYZ123ABC">
+        </label>
+      </div>
+
+      <div class="row two">
+        <label class="field">
+          <span>Durum</span>
+          <select id="assetStatus">
+            <option value="active">Aktif</option>
+            <option value="maintenance">Bakımda</option>
+            <option value="retired">Kullanım Dışı</option>
+            <option value="broken">Arızalı</option>
+          </select>
+        </label>
+
+        <label class="field">
+          <span>Lokasyon</span>
+          <select id="assetLocation"></select>
+        </label>
+      </div>
+
+      <div class="row two">
+        <label class="field">
+          <span>Departman</span>
+          <select id="assetDepartment"></select>
+        </label>
+
+        <label class="field">
+          <span>Zimmetli Kişi</span>
+          <select id="assignedTo">
+            <option value="">Atanmadı</option>
+          </select>
+        </label>
+      </div>
+
+      <div class="row three">
+        <label class="field">
+          <span>Satın Alma Tarihi</span>
+          <input type="date" id="purchaseDate">
+        </label>
+
+        <label class="field">
+          <span>Satın Alma Fiyatı</span>
+          <input type="number" id="purchasePrice" step="0.01" placeholder="0.00">
+        </label>
+
+        <label class="field">
+          <span>Garanti Bitiş</span>
+          <input type="date" id="warrantyExpiry">
+        </label>
+      </div>
+
+      <label class="field">
+        <span>Notlar</span>
+        <textarea id="assetNotes" rows="3" placeholder="Ek bilgiler, özellikler, geçmiş arızalar..."></textarea>
+      </label>
+
+      <div class="modal-actions">
+        <button type="submit" class="btn primary">Kaydet</button>
+        <button type="button" class="btn ghost" onclick="closeAssetModal()">İptal</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- Varlık Detay Modal -->
+<div id="assetDetailModal" class="modal">
+  <div class="modal-content large">
+    <div class="modal-header">
+      <h3 id="detailTitle"></h3>
+      <button class="modal-close" onclick="closeAssetDetailModal()">×</button>
+    </div>
+    <div id="assetDetailContent"></div>
+  </div>
+</div>
+
+<style>
+.filter-bar {
+  display: flex;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+.filter-bar input[type="search"] {
+  flex: 1;
+  min-width: 300px;
+}
+
+.stats-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 1rem;
+  margin: 1.5rem 0;
+}
+.stat-card {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  padding: 1.5rem;
+  background: white;
+  border: 2px solid #e0e0e0;
+  border-radius: 8px;
+}
+.stat-card.active { border-left-color: #4caf50; border-left-width: 4px; }
+.stat-card.warning { border-left-color: #ff9800; border-left-width: 4px; }
+.stat-card.danger { border-left-color: #f44336; border-left-width: 4px; }
+.stat-icon {
+  font-size: 2.5rem;
+}
+.stat-value {
+  font-size: 2rem;
+  font-weight: 600;
+  color: #333;
+}
+.stat-label {
+  font-size: 0.875rem;
+  color: #666;
+}
+
+.table-wrapper {
+  overflow-x: auto;
+}
+.asset-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+.asset-table th,
+.asset-table td {
+  padding: 0.75rem;
+  text-align: left;
+  border-bottom: 1px solid #e0e0e0;
+}
+.asset-table th {
+  background: #f5f5f5;
+  font-weight: 600;
+  position: sticky;
+  top: 0;
+  z-index: 10;
+}
+.asset-table tbody tr:hover {
+  background: #f9f9f9;
+}
+.asset-table td.loading {
+  text-align: center;
+  padding: 2rem;
+  color: #666;
+}
+
+.asset-tag {
+  font-family: monospace;
+  background: #e3f2fd;
+  padding: 0.25rem 0.5rem;
+  border-radius: 4px;
+  font-weight: 600;
+}
+
+.status-badge {
+  padding: 0.25rem 0.75rem;
+  border-radius: 12px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  text-transform: uppercase;
+}
+.status-active { background: #e8f5e9; color: #2e7d32; }
+.status-maintenance { background: #fff3e0; color: #ef6c00; }
+.status-retired { background: #f5f5f5; color: #616161; }
+.status-broken { background: #ffebee; color: #c62828; }
+
+.warranty-badge {
+  padding: 0.25rem 0.5rem;
+  border-radius: 4px;
+  font-size: 0.75rem;
+}
+.warranty-valid { background: #e8f5e9; color: #2e7d32; }
+.warranty-expiring { background: #fff3e0; color: #ef6c00; }
+.warranty-expired { background: #ffebee; color: #c62828; }
+
+.action-btns {
+  display: flex;
+  gap: 0.25rem;
+}
+.action-btn {
+  padding: 0.25rem 0.5rem;
+  border: none;
+  background: none;
+  cursor: pointer;
+  border-radius: 4px;
+  transition: background 0.2s;
+}
+.action-btn:hover { background: #e0e0e0; }
+
+.modal-content.large {
+  max-width: 900px;
+}
+.row.three {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 1rem;
+}
+@media (max-width: 768px) {
+  .row.three { grid-template-columns: 1fr; }
+}
+</style>
+
+<script>
+let allAssets = [];
+let filteredAssets = [];
+
+// Varlıkları yükle
+async function loadAssets() {
+  try {
+    const res = await fetch('/api/assets');
+    allAssets = await res.json();
+    filteredAssets = [...allAssets];
+
+    renderAssets();
+    updateStats();
+  } catch (err) {
+    console.error('Varlıklar yüklenemedi:', err);
+    document.getElementById('assetTableBody').innerHTML = '<tr><td colspan="10">Yüklenemedi</td></tr>';
+  }
+}
+
+// Varlıkları render et
+function renderAssets() {
+  const tbody = document.getElementById('assetTableBody');
+
+  if (filteredAssets.length === 0) {
+    tbody.innerHTML = '<tr><td colspan="10" class="loading">Varlık bulunamadı</td></tr>';
+    return;
+  }
+
+  tbody.innerHTML = filteredAssets.map(asset => {
+    const warrantyStatus = getWarrantyStatus(asset.warranty_expiry);
+    const statusClass = `status-${asset.status}`;
+
+    return `
+      <tr>
+        <td><span class="asset-tag">${asset.asset_tag}</span></td>
+        <td><strong>${asset.name}</strong></td>
+        <td>${asset.type}</td>
+        <td>${asset.brand || ''} ${asset.model || ''}</td>
+        <td>${asset.serial_number || '-'}</td>
+        <td><span class="status-badge ${statusClass}">${getStatusText(asset.status)}</span></td>
+        <td>${asset.assigned_to_name || '-'}</td>
+        <td>${asset.location || '-'}</td>
+        <td><span class="warranty-badge warranty-${warrantyStatus.class}">${warrantyStatus.text}</span></td>
+        <td>
+          <div class="action-btns">
+            <button class="action-btn" onclick="viewAsset(${asset.id})" title="Görüntüle">👁️</button>
+            <button class="action-btn" onclick="editAsset(${asset.id})" title="Düzenle">✏️</button>
+            <button class="action-btn" onclick="deleteAsset(${asset.id})" title="Sil">🗑️</button>
+          </div>
+        </td>
+      </tr>
+    `;
+  }).join('');
+}
+
+// Filtreleme
+function filterAssets() {
+  const search = document.getElementById('searchInput').value.toLowerCase();
+  const type = document.getElementById('typeFilter').value;
+  const status = document.getElementById('statusFilter').value;
+  const location = document.getElementById('locationFilter').value;
+
+  filteredAssets = allAssets.filter(asset => {
+    const matchSearch = !search ||
+      asset.asset_tag.toLowerCase().includes(search) ||
+      asset.name.toLowerCase().includes(search) ||
+      (asset.serial_number && asset.serial_number.toLowerCase().includes(search)) ||
+      (asset.brand && asset.brand.toLowerCase().includes(search)) ||
+      (asset.model && asset.model.toLowerCase().includes(search));
+
+    const matchType = !type || asset.type === type;
+    const matchStatus = !status || asset.status === status;
+    const matchLocation = !location || asset.location_id == location;
+
+    return matchSearch && matchType && matchStatus && matchLocation;
+  });
+
+  renderAssets();
+}
+
+function resetFilters() {
+  document.getElementById('searchInput').value = '';
+  document.getElementById('typeFilter').value = '';
+  document.getElementById('statusFilter').value = '';
+  document.getElementById('locationFilter').value = '';
+  filterAssets();
+}
+
+// İstatistikleri güncelle
+function updateStats() {
+  document.getElementById('totalAssets').textContent = allAssets.length;
+  document.getElementById('activeAssets').textContent = allAssets.filter(a => a.status === 'active').length;
+  document.getElementById('maintenanceAssets').textContent = allAssets.filter(a => a.status === 'maintenance').length;
+
+  // Garantisi 30 gün içinde dolacaklar
+  const now = new Date();
+  const thirtyDaysLater = new Date(now.getTime() + 30 * 24 * 60 * 60 * 1000);
+  const expiring = allAssets.filter(a => {
+    if (!a.warranty_expiry) return false;
+    const expiry = new Date(a.warranty_expiry);
+    return expiry > now && expiry <= thirtyDaysLater;
+  });
+  document.getElementById('expiringWarranty').textContent = expiring.length;
+}
+
+// Modal işlemleri
+function showAssetModal(assetId = null) {
+  document.getElementById('modalTitle').textContent = assetId ? 'Varlık Düzenle' : 'Yeni Varlık';
+  document.getElementById('assetForm').reset();
+  document.getElementById('assetId').value = assetId || '';
+
+  if (assetId) {
+    const asset = allAssets.find(a => a.id === assetId);
+    if (asset) {
+      document.getElementById('assetTag').value = asset.asset_tag;
+      document.getElementById('assetName').value = asset.name;
+      document.getElementById('assetType').value = asset.type;
+      document.getElementById('assetBrand').value = asset.brand || '';
+      document.getElementById('assetModel').value = asset.model || '';
+      document.getElementById('serialNumber').value = asset.serial_number || '';
+      document.getElementById('assetStatus').value = asset.status;
+      document.getElementById('assetLocation').value = asset.location_id || '';
+      document.getElementById('assetDepartment').value = asset.department || '';
+      document.getElementById('assignedTo').value = asset.assigned_to || '';
+      document.getElementById('purchaseDate').value = asset.purchase_date ? asset.purchase_date.split('T')[0] : '';
+      document.getElementById('purchasePrice').value = asset.purchase_price || '';
+      document.getElementById('warrantyExpiry').value = asset.warranty_expiry ? asset.warranty_expiry.split('T')[0] : '';
+      document.getElementById('assetNotes').value = asset.notes || '';
+    }
+  }
+
+  document.getElementById('assetModal').classList.add('active');
+}
+
+function closeAssetModal() {
+  document.getElementById('assetModal').classList.remove('active');
+}
+
+async function saveAsset(e) {
+  e.preventDefault();
+
+  const id = document.getElementById('assetId').value;
+  const data = {
+    asset_tag: document.getElementById('assetTag').value,
+    name: document.getElementById('assetName').value,
+    type: document.getElementById('assetType').value,
+    brand: document.getElementById('assetBrand').value,
+    model: document.getElementById('assetModel').value,
+    serial_number: document.getElementById('serialNumber').value,
+    status: document.getElementById('assetStatus').value,
+    location_id: document.getElementById('assetLocation').value || null,
+    department: document.getElementById('assetDepartment').value,
+    assigned_to: document.getElementById('assignedTo').value || null,
+    purchase_date: document.getElementById('purchaseDate').value || null,
+    purchase_price: document.getElementById('purchasePrice').value || null,
+    warranty_expiry: document.getElementById('warrantyExpiry').value || null,
+    notes: document.getElementById('assetNotes').value
+  };
+
+  try {
+    const url = id ? `/api/assets/${id}` : '/api/assets';
+    const method = id ? 'PUT' : 'POST';
+
+    const res = await fetch(url, {
+      method,
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(data)
+    });
+
+    if (res.ok) {
+      closeAssetModal();
+      loadAssets();
+      alert(id ? 'Varlık güncellendi' : 'Varlık eklendi');
+    } else {
+      alert('Hata oluştu');
+    }
+  } catch (err) {
+    console.error(err);
+    alert('Kayıt hatası');
+  }
+}
+
+function editAsset(id) {
+  showAssetModal(id);
+}
+
+async function deleteAsset(id) {
+  if (!confirm('Bu varlık silinecek. Devam edilsin mi?')) return;
+
+  try {
+    const res = await fetch(`/api/assets/${id}`, { method: 'DELETE' });
+    if (res.ok) {
+      loadAssets();
+      alert('Varlık silindi');
+    }
+  } catch (err) {
+    alert('Silme hatası');
+  }
+}
+
+async function viewAsset(id) {
+  try {
+    const res = await fetch(`/api/assets/${id}`);
+    const asset = await res.json();
+
+    document.getElementById('detailTitle').textContent = asset.name;
+    document.getElementById('assetDetailContent').innerHTML = `
+      <div style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 1rem; padding: 1rem;">
+        <div><strong>Asset Tag:</strong> ${asset.asset_tag}</div>
+        <div><strong>Tip:</strong> ${asset.type}</div>
+        <div><strong>Marka/Model:</strong> ${asset.brand || ''} ${asset.model || ''}</div>
+        <div><strong>Seri No:</strong> ${asset.serial_number || '-'}</div>
+        <div><strong>Durum:</strong> ${getStatusText(asset.status)}</div>
+        <div><strong>Lokasyon:</strong> ${asset.location || '-'}</div>
+        <div><strong>Departman:</strong> ${asset.department || '-'}</div>
+        <div><strong>Zimmetli:</strong> ${asset.assigned_to_name || '-'}</div>
+        <div><strong>Satın Alma:</strong> ${asset.purchase_date ? new Date(asset.purchase_date).toLocaleDateString('tr-TR') : '-'}</div>
+        <div><strong>Fiyat:</strong> ${asset.purchase_price ? asset.purchase_price + ' TL' : '-'}</div>
+        <div><strong>Garanti:</strong> ${asset.warranty_expiry ? new Date(asset.warranty_expiry).toLocaleDateString('tr-TR') : '-'}</div>
+        <div style="grid-column: span 2;"><strong>Notlar:</strong> ${asset.notes || '-'}</div>
+      </div>
+      <div style="padding: 1rem; border-top: 1px solid #e0e0e0;">
+        <h4>Talep Geçmişi</h4>
+        <div id="assetTickets">Yükleniyor...</div>
+      </div>
+    `;
+
+    document.getElementById('assetDetailModal').classList.add('active');
+
+    // Talep geçmişini yükle
+    const ticketsRes = await fetch(`/api/assets/${id}/tickets`);
+    const tickets = await ticketsRes.json();
+    document.getElementById('assetTickets').innerHTML = tickets.length === 0
+      ? '<p>Bu varlıkla ilgili talep yok</p>'
+      : tickets.map(t => `
+          <div style="padding: 0.5rem; border-bottom: 1px solid #e0e0e0;">
+            <a href="/tickets/${t.id}">${t.title}</a>
+            <span style="font-size: 0.875rem; color: #666; margin-left: 0.5rem;">
+              ${new Date(t.created_at).toLocaleDateString('tr-TR')}
+            </span>
+          </div>
+        `).join('');
+
+  } catch (err) {
+    alert('Detaylar yüklenemedi');
+  }
+}
+
+function closeAssetDetailModal() {
+  document.getElementById('assetDetailModal').classList.remove('active');
+}
+
+function getStatusText(status) {
+  const map = {
+    active: 'Aktif',
+    maintenance: 'Bakımda',
+    retired: 'Kullanım Dışı',
+    broken: 'Arızalı'
+  };
+  return map[status] || status;
+}
+
+function getWarrantyStatus(expiry) {
+  if (!expiry) return { class: 'expired', text: 'Yok' };
+
+  const now = new Date();
+  const expiryDate = new Date(expiry);
+  const diffDays = Math.ceil((expiryDate - now) / (1000 * 60 * 60 * 24));
+
+  if (diffDays < 0) return { class: 'expired', text: 'Dolmuş' };
+  if (diffDays <= 30) return { class: 'expiring', text: `${diffDays} gün` };
+  return { class: 'valid', text: expiryDate.toLocaleDateString('tr-TR') };
+}
+
+async function exportAssets() {
+  window.location.href = '/api/assets/export';
+}
+
+// Sayfa yüklendiğinde
+document.addEventListener('DOMContentLoaded', async function() {
+  // Lokasyonları yükle
+  try {
+    const locs = await fetch('/api/locations').then(r => r.json());
+    const locHTML = locs.map(l => `<option value="${l.id}">${l.name}</option>`).join('');
+    document.getElementById('locationFilter').innerHTML += locHTML;
+    document.getElementById('assetLocation').innerHTML = '<option value="">Seçin</option>' + locHTML;
+  } catch (e) {}
+
+  // Departmanları yükle
+  try {
+    const depts = await fetch('/api/departments').then(r => r.json());
+    document.getElementById('assetDepartment').innerHTML = '<option value="">Seçin</option>' +
+      depts.map(d => `<option value="${d.name}">${d.name}</option>`).join('');
+  } catch (e) {}
+
+  // Kullanıcıları yükle
+  try {
+    const users = await fetch('/api/users').then(r => r.json());
+    document.getElementById('assignedTo').innerHTML = '<option value="">Atanmadı</option>' +
+      users.map(u => `<option value="${u.id}">${u.full_name}</option>`).join('');
+  } catch (e) {}
+
+  loadAssets();
+});
+</script>
+
+<%- include('partials/footer') %>

@@ -1,4 +1,5 @@
 <%- include('partials/header', { title: mode === 'new' ? 'Yeni talep' : 'Talebi düzenle', nav: mode === 'new' ? 'new' : 'list' }) %>
+
 <div class="page-head">
   <h1><%= mode === 'new' ? 'Yeni talep' : 'Talebi düzenle' %></h1>
 </div>
@@ -7,48 +8,447 @@
   <div class="flash error" role="alert">Formda düzeltilmesi gereken alanlar var.</div>
 <% } %>
 
-<form class="form" method="post" action="<%= mode === 'new' ? '/tickets' : '/tickets/' + t.id %>">
+<form class="form ticket-form" method="post" action="<%= mode === 'new' ? '/tickets' : '/tickets/' + t.id %>" enctype="multipart/form-data" id="ticketForm">
+
+  <!-- Konu -->
   <label class="field <%= errors.title ? 'bad' : '' %>">
-    <span>Konu</span>
-    <input name="title" maxlength="120" required minlength="5" value="<%= t.title || '' %>" placeholder="Sorunu kısaca özetleyin">
+    <span>Konu <strong>*</strong></span>
+    <input name="title" id="ticketTitle" maxlength="120" required minlength="5" value="<%= t.title || '' %>" placeholder="Sorunu kısaca özetleyin">
     <% if (errors.title) { %><em><%= errors.title %></em><% } %>
   </label>
 
-  <div class="row <%= isIT ? '' : 'two' %>">
+  <!-- KB Önerileri (title yazılınca gösterilecek) -->
+  <div id="kbSuggestions" class="kb-suggestions" style="display: none;">
+    <div class="kb-header">
+      <span class="icon">💡</span>
+      <strong>Benzer konularda yardımcı olabilecek makaleler:</strong>
+    </div>
+    <div id="kbList"></div>
+  </div>
+
+  <!-- Kategori ve Alt Kategori -->
+  <div class="row two">
     <label class="field <%= errors.category ? 'bad' : '' %>">
-      <span>Kategori</span>
-      <select name="category" required>
-        <option value="">Seçin</option>
-        <% CATEGORIES.forEach(c => { %><option <%= t.category === c ? 'selected' : '' %>><%= c %></option><% }) %>
+      <span>Ana Kategori <strong>*</strong></span>
+      <select name="category_id" id="mainCategory" required>
+        <option value="">Kategori seçin</option>
       </select>
       <% if (errors.category) { %><em><%= errors.category %></em><% } %>
     </label>
+
+    <label class="field" id="subcategoryField" style="display: none;">
+      <span>Alt Kategori</span>
+      <select name="subcategory_id" id="subCategory">
+        <option value="">Alt kategori seçin</option>
+      </select>
+    </label>
+  </div>
+
+  <!-- Öncelik ve Talep Sahibi -->
+  <div class="row <%= isIT ? 'three' : 'two' %>">
     <label class="field <%= errors.priority ? 'bad' : '' %>">
-      <span>Öncelik</span>
+      <span>Öncelik <strong>*</strong></span>
       <select name="priority" required>
         <% PRIORITIES.forEach(c => { %><option <%= t.priority === c ? 'selected' : '' %>><%= c %></option><% }) %>
       </select>
       <% if (errors.priority) { %><em><%= errors.priority %></em><% } %>
     </label>
+
     <% if (isIT) { %>
     <label class="field <%= errors.requester ? 'bad' : '' %>">
-      <span>Talep sahibi</span>
+      <span>Talep Sahibi <strong>*</strong></span>
       <input name="requester" maxlength="80" required minlength="2" value="<%= t.requester || '' %>" placeholder="Ad Soyad veya birim">
       <% if (errors.requester) { %><em><%= errors.requester %></em><% } %>
     </label>
+
+    <label class="field">
+      <span>Lokasyon</span>
+      <select name="location_id" id="locationSelect">
+        <option value="">Lokasyon seçin</option>
+      </select>
+    </label>
     <% } %>
   </div>
-  <% if (!isIT) { %><p class="hint">Talep sahibi: <b><%= user.full_name %></b></p><% } %>
 
+  <% if (!isIT) { %>
+    <p class="hint">Talep sahibi: <b><%= user.full_name %></b></p>
+  <% } %>
+
+  <!-- Dinamik Kategori Alanları (JavaScript ile eklenecek) -->
+  <div id="customFields"></div>
+
+  <!-- Açıklama -->
   <label class="field <%= errors.description ? 'bad' : '' %>">
-    <span>Açıklama</span>
-    <textarea name="description" rows="7" maxlength="2000" required minlength="10" placeholder="Ne oldu, ne zaman başladı, kimleri etkiliyor?"><%= t.description || '' %></textarea>
+    <span>Detaylı Açıklama <strong>*</strong></span>
+    <textarea name="description" rows="7" maxlength="2000" required minlength="10" placeholder="• Ne oldu? (Sorunu detaylı açıklayın)
+• Ne zaman başladı?
+• Hata mesajı var mı?
+• Kimleri etkiliyor?"><%= t.description || '' %></textarea>
     <% if (errors.description) { %><em><%= errors.description %></em><% } %>
   </label>
 
+  <!-- Dosya Yükleme -->
+  <div class="field file-upload-area">
+    <span>Ekler <small>(Opsiyonel, maksimum 5 dosya, her biri 10 MB)</small></span>
+    <div class="dropzone" id="dropzone">
+      <div class="dropzone-message">
+        <span class="icon">📎</span>
+        <p><strong>Dosyaları buraya sürükleyin</strong> veya tıklayarak seçin</p>
+        <p class="hint">PNG, JPG, PDF, Excel, Word, TXT, CSV, ZIP</p>
+      </div>
+      <input type="file" id="fileInput" name="attachments" multiple accept="image/*,.pdf,.doc,.docx,.xls,.xlsx,.txt,.csv,.zip" style="display: none;">
+    </div>
+    <div id="fileList" class="file-list"></div>
+  </div>
+
+  <!-- Butonlar -->
   <div class="actions">
-    <button class="btn primary" type="submit"><%= mode === 'new' ? 'Talebi oluştur' : 'Değişiklikleri kaydet' %></button>
+    <button class="btn primary" type="submit" id="submitBtn">
+      <span class="icon">✓</span>
+      <%= mode === 'new' ? 'Talebi Oluştur' : 'Değişiklikleri Kaydet' %>
+    </button>
     <a class="btn ghost" href="<%= mode === 'new' ? '/' : '/tickets/' + t.id %>">Vazgeç</a>
   </div>
 </form>
+
+<style>
+.ticket-form { max-width: 900px; margin: 0 auto; }
+.row.three { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1rem; }
+
+/* KB Önerileri */
+.kb-suggestions {
+  background: #e3f2fd;
+  border: 1px solid #2196f3;
+  border-radius: 8px;
+  padding: 1rem;
+  margin-bottom: 1.5rem;
+}
+.kb-suggestions .kb-header {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-bottom: 0.5rem;
+  color: #1565c0;
+}
+.kb-suggestions .icon { font-size: 1.5rem; }
+#kbList { display: flex; flex-direction: column; gap: 0.5rem; }
+.kb-article {
+  background: white;
+  padding: 0.75rem;
+  border-radius: 4px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+.kb-article a { color: #1976d2; text-decoration: none; font-weight: 500; }
+.kb-article a:hover { text-decoration: underline; }
+.kb-article .btn { padding: 0.25rem 0.75rem; font-size: 0.875rem; }
+
+/* Dosya Yükleme */
+.file-upload-area { margin-bottom: 1.5rem; }
+.dropzone {
+  border: 2px dashed #ccc;
+  border-radius: 8px;
+  padding: 2rem;
+  text-align: center;
+  cursor: pointer;
+  transition: all 0.3s ease;
+  background: #fafafa;
+}
+.dropzone:hover, .dropzone.drag-over {
+  border-color: #0066cc;
+  background: #f0f7ff;
+}
+.dropzone-message .icon { font-size: 3rem; display: block; margin-bottom: 0.5rem; }
+.dropzone-message p { margin: 0.25rem 0; }
+.dropzone-message .hint { font-size: 0.875rem; color: #666; }
+
+.file-list { margin-top: 1rem; display: flex; flex-direction: column; gap: 0.5rem; }
+.file-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: #f5f5f5;
+  padding: 0.75rem 1rem;
+  border-radius: 6px;
+  border: 1px solid #e0e0e0;
+}
+.file-info { display: flex; align-items: center; gap: 0.75rem; flex: 1; }
+.file-icon { font-size: 1.5rem; }
+.file-details { flex: 1; }
+.file-name { font-weight: 500; display: block; margin-bottom: 0.25rem; }
+.file-size { font-size: 0.875rem; color: #666; }
+.file-remove {
+  background: #f44336;
+  color: white;
+  border: none;
+  padding: 0.5rem 0.75rem;
+  border-radius: 4px;
+  cursor: pointer;
+  font-size: 0.875rem;
+}
+.file-remove:hover { background: #d32f2f; }
+
+#submitBtn { min-width: 200px; }
+#submitBtn .icon { margin-right: 0.5rem; }
+</style>
+
+<script>
+// Kategorileri yükle
+async function loadCategories() {
+  try {
+    const res = await fetch('/api/categories');
+    const categories = await res.json();
+
+    const mainSelect = document.getElementById('mainCategory');
+    categories.forEach(cat => {
+      if (!cat.parent_id) { // Sadece ana kategoriler
+        const option = document.createElement('option');
+        option.value = cat.id;
+        option.textContent = cat.name;
+        option.dataset.icon = cat.icon || '';
+        mainSelect.appendChild(option);
+      }
+    });
+
+    // Ana kategori değişince alt kategorileri yükle
+    mainSelect.addEventListener('change', async function() {
+      const subField = document.getElementById('subcategoryField');
+      const subSelect = document.getElementById('subCategory');
+      subSelect.innerHTML = '<option value="">Alt kategori seçin</option>';
+
+      if (this.value) {
+        const subs = categories.filter(c => c.parent_id == this.value);
+        if (subs.length > 0) {
+          subs.forEach(sub => {
+            const option = document.createElement('option');
+            option.value = sub.id;
+            option.textContent = sub.name;
+            subSelect.appendChild(option);
+          });
+          subField.style.display = 'block';
+        } else {
+          subField.style.display = 'none';
+        }
+
+        // Kategori özel alanlarını yükle
+        loadCategoryFields(this.value);
+      } else {
+        subField.style.display = 'none';
+        document.getElementById('customFields').innerHTML = '';
+      }
+    });
+
+  } catch (err) {
+    console.error('Kategoriler yüklenemedi:', err);
+  }
+}
+
+// Kategori özel alanlarını yükle
+async function loadCategoryFields(categoryId) {
+  try {
+    const res = await fetch(`/api/categories/${categoryId}/fields`);
+    const fields = await res.json();
+
+    const container = document.getElementById('customFields');
+    container.innerHTML = '';
+
+    if (fields.length > 0) {
+      fields.forEach(field => {
+        const label = document.createElement('label');
+        label.className = 'field';
+
+        const span = document.createElement('span');
+        span.textContent = field.field_label;
+        if (field.is_required) {
+          const req = document.createElement('strong');
+          req.textContent = ' *';
+          span.appendChild(req);
+        }
+        label.appendChild(span);
+
+        let input;
+        if (field.field_type === 'textarea') {
+          input = document.createElement('textarea');
+          input.rows = 3;
+        } else if (field.field_type === 'select') {
+          input = document.createElement('select');
+          const opts = JSON.parse(field.field_options || '[]');
+          const emptyOpt = document.createElement('option');
+          emptyOpt.value = '';
+          emptyOpt.textContent = 'Seçin';
+          input.appendChild(emptyOpt);
+          opts.forEach(opt => {
+            const option = document.createElement('option');
+            option.value = opt;
+            option.textContent = opt;
+            input.appendChild(option);
+          });
+        } else {
+          input = document.createElement('input');
+          input.type = field.field_type;
+        }
+
+        input.name = `custom_${field.field_name}`;
+        input.required = field.is_required;
+        label.appendChild(input);
+        container.appendChild(label);
+      });
+    }
+  } catch (err) {
+    console.error('Özel alanlar yüklenemedi:', err);
+  }
+}
+
+// KB Önerileri
+let kbTimeout;
+document.getElementById('ticketTitle').addEventListener('input', function() {
+  clearTimeout(kbTimeout);
+  const query = this.value.trim();
+
+  if (query.length < 5) {
+    document.getElementById('kbSuggestions').style.display = 'none';
+    return;
+  }
+
+  kbTimeout = setTimeout(async () => {
+    try {
+      const res = await fetch(`/api/kb/search?q=${encodeURIComponent(query)}&limit=3`);
+      const articles = await res.json();
+
+      if (articles.length > 0) {
+        const list = document.getElementById('kbList');
+        list.innerHTML = articles.map(a => `
+          <div class="kb-article">
+            <a href="/kb/${a.slug}" target="_blank">${a.title}</a>
+            <a class="btn ghost small" href="/kb/${a.slug}" target="_blank">Görüntüle</a>
+          </div>
+        `).join('');
+        document.getElementById('kbSuggestions').style.display = 'block';
+      } else {
+        document.getElementById('kbSuggestions').style.display = 'none';
+      }
+    } catch (err) {
+      console.error('KB önerileri yüklenemedi:', err);
+    }
+  }, 500);
+});
+
+// Dosya Yükleme
+const dropzone = document.getElementById('dropzone');
+const fileInput = document.getElementById('fileInput');
+const fileList = document.getElementById('fileList');
+let selectedFiles = [];
+
+dropzone.addEventListener('click', () => fileInput.click());
+
+dropzone.addEventListener('dragover', (e) => {
+  e.preventDefault();
+  dropzone.classList.add('drag-over');
+});
+
+dropzone.addEventListener('dragleave', () => {
+  dropzone.classList.remove('drag-over');
+});
+
+dropzone.addEventListener('drop', (e) => {
+  e.preventDefault();
+  dropzone.classList.remove('drag-over');
+  handleFiles(e.dataTransfer.files);
+});
+
+fileInput.addEventListener('change', (e) => {
+  handleFiles(e.target.files);
+});
+
+function handleFiles(files) {
+  Array.from(files).forEach(file => {
+    if (selectedFiles.length >= 5) {
+      alert('Maksimum 5 dosya yükleyebilirsiniz.');
+      return;
+    }
+    if (file.size > 10 * 1024 * 1024) {
+      alert(`${file.name} çok büyük (max 10 MB)`);
+      return;
+    }
+    selectedFiles.push(file);
+  });
+  renderFileList();
+}
+
+function renderFileList() {
+  fileList.innerHTML = selectedFiles.map((file, idx) => `
+    <div class="file-item">
+      <div class="file-info">
+        <span class="file-icon">${getFileIcon(file.type)}</span>
+        <div class="file-details">
+          <span class="file-name">${file.name}</span>
+          <span class="file-size">${formatFileSize(file.size)}</span>
+        </div>
+      </div>
+      <button type="button" class="file-remove" onclick="removeFile(${idx})">Kaldır</button>
+    </div>
+  `).join('');
+}
+
+function removeFile(idx) {
+  selectedFiles.splice(idx, 1);
+  renderFileList();
+}
+
+function getFileIcon(type) {
+  if (type.includes('image')) return '🖼️';
+  if (type.includes('pdf')) return '📄';
+  if (type.includes('excel') || type.includes('spreadsheet')) return '📊';
+  if (type.includes('word') || type.includes('document')) return '📝';
+  if (type.includes('zip')) return '📦';
+  return '📎';
+}
+
+function formatFileSize(bytes) {
+  if (bytes < 1024) return bytes + ' B';
+  if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + ' KB';
+  return (bytes / (1024 * 1024)).toFixed(1) + ' MB';
+}
+
+// Form submit
+document.getElementById('ticketForm').addEventListener('submit', async function(e) {
+  e.preventDefault();
+
+  const formData = new FormData(this);
+
+  // Dosyaları ekle
+  selectedFiles.forEach(file => {
+    formData.append('attachments', file);
+  });
+
+  const submitBtn = document.getElementById('submitBtn');
+  submitBtn.disabled = true;
+  submitBtn.innerHTML = '<span class="icon">⏳</span> Gönderiliyor...';
+
+  try {
+    const res = await fetch(this.action, {
+      method: 'POST',
+      body: formData
+    });
+
+    if (res.ok) {
+      window.location.href = '/';
+    } else {
+      alert('Bir hata oluştu. Lütfen tekrar deneyin.');
+      submitBtn.disabled = false;
+      submitBtn.innerHTML = '<span class="icon">✓</span> <%= mode === "new" ? "Talebi Oluştur" : "Değişiklikleri Kaydet" %>';
+    }
+  } catch (err) {
+    console.error(err);
+    alert('Bağlantı hatası. Lütfen internet bağlantınızı kontrol edin.');
+    submitBtn.disabled = false;
+    submitBtn.innerHTML = '<span class="icon">✓</span> <%= mode === "new" ? "Talebi Oluştur" : "Değişiklikleri Kaydet" %>';
+  }
+});
+
+// Sayfa yüklenince kategorileri yükle
+loadCategories();
+</script>
+
 <%- include('partials/footer') %>

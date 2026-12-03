@@ -1,0 +1,683 @@
+<%- include('partials/header', { title: 'Gelişmiş Arama', nav: 'search' }) %>
+
+<div class="page-head">
+  <h1>🔍 Gelişmiş Arama</h1>
+  <p class="sub">Tüm taleplerde detaylı arama ve filtreleme</p>
+</div>
+
+<!-- Arama Formu -->
+<section class="card search-form">
+  <form id="advancedSearchForm" onsubmit="performSearch(event)">
+    <div class="search-main">
+      <input type="search" name="query" id="queryInput" placeholder="Talep başlığı, açıklama, talep sahibi, ID..." autofocus>
+      <button type="submit" class="btn primary">Ara</button>
+    </div>
+
+    <details class="filter-details">
+      <summary>🎛️ Gelişmiş Filtreler</summary>
+
+      <div class="filter-grid">
+        <label class="field">
+          <span>Durum</span>
+          <div class="checkbox-group">
+            <label class="checkbox"><input type="checkbox" name="status" value="Açık" checked> Açık</label>
+            <label class="checkbox"><input type="checkbox" name="status" value="İşlemde" checked> İşlemde</label>
+            <label class="checkbox"><input type="checkbox" name="status" value="Çözüldü"> Çözüldü</label>
+          </div>
+        </label>
+
+        <label class="field">
+          <span>Öncelik</span>
+          <div class="checkbox-group">
+            <label class="checkbox"><input type="checkbox" name="priority" value="Acil"> Acil</label>
+            <label class="checkbox"><input type="checkbox" name="priority" value="Yüksek"> Yüksek</label>
+            <label class="checkbox"><input type="checkbox" name="priority" value="Normal"> Normal</label>
+            <label class="checkbox"><input type="checkbox" name="priority" value="Düşük"> Düşük</label>
+          </div>
+        </label>
+
+        <label class="field">
+          <span>Kategori</span>
+          <select name="category_id" id="categoryFilter">
+            <option value="">Tümü</option>
+          </select>
+        </label>
+
+        <label class="field">
+          <span>Sorumlu</span>
+          <select name="assignee_id" id="assigneeFilter">
+            <option value="">Tümü</option>
+            <option value="unassigned">Atanmamış</option>
+          </select>
+        </label>
+
+        <label class="field">
+          <span>Oluşturan</span>
+          <select name="created_by" id="creatorFilter">
+            <option value="">Tümü</option>
+          </select>
+        </label>
+
+        <label class="field">
+          <span>Departman</span>
+          <select name="department" id="departmentFilter">
+            <option value="">Tümü</option>
+          </select>
+        </label>
+
+        <label class="field">
+          <span>Lokasyon</span>
+          <select name="location_id" id="locationFilter">
+            <option value="">Tümü</option>
+          </select>
+        </label>
+
+        <label class="field">
+          <span>Tarih Aralığı</span>
+          <select name="date_range" id="dateRange" onchange="toggleCustomDates()">
+            <option value="">Tümü</option>
+            <option value="today">Bugün</option>
+            <option value="week">Bu Hafta</option>
+            <option value="month">Bu Ay</option>
+            <option value="custom">Özel Tarih</option>
+          </select>
+        </label>
+
+        <div id="customDateFields" style="display: none; grid-column: span 2;">
+          <div class="row two">
+            <label class="field">
+              <span>Başlangıç</span>
+              <input type="date" name="date_from" id="dateFrom">
+            </label>
+            <label class="field">
+              <span>Bitiş</span>
+              <input type="date" name="date_to" id="dateTo">
+            </label>
+          </div>
+        </div>
+
+        <label class="field">
+          <span>SLA Durumu</span>
+          <select name="sla_status">
+            <option value="">Tümü</option>
+            <option value="within">Hedefte</option>
+            <option value="at_risk">Risk Altında</option>
+            <option value="breached">İhlal Edildi</option>
+          </select>
+        </label>
+
+        <label class="checkbox" style="grid-column: span 2; margin-top: 1rem;">
+          <input type="checkbox" name="has_attachments">
+          <span>Sadece ekli olanlar</span>
+        </label>
+      </div>
+
+      <div class="filter-actions">
+        <button type="button" class="btn ghost" onclick="saveSearch()">💾 Aramayı Kaydet</button>
+        <button type="button" class="btn ghost" onclick="resetFilters()">Filtreleri Temizle</button>
+      </div>
+    </details>
+  </form>
+</section>
+
+<!-- Kayıtlı Aramalar -->
+<section class="card" id="savedSearchesSection">
+  <h2>⭐ Kayıtlı Aramalar</h2>
+  <div id="savedSearches" class="saved-searches"></div>
+</section>
+
+<!-- Arama Sonuçları -->
+<section class="card">
+  <div class="results-header">
+    <h2>Sonuçlar <span id="resultCount" class="badge">0</span></h2>
+    <div class="result-actions">
+      <select id="sortBy" onchange="sortResults()">
+        <option value="relevance">İlgililik</option>
+        <option value="created_desc">En Yeni</option>
+        <option value="created_asc">En Eski</option>
+        <option value="updated_desc">Son Güncelleme</option>
+        <option value="priority">Öncelik</option>
+      </select>
+      <button class="btn ghost" onclick="bulkSelect()">Toplu Seç</button>
+      <button class="btn ghost" onclick="exportResults()">📥 Dışa Aktar</button>
+    </div>
+  </div>
+
+  <div id="bulkActionsBar" class="bulk-actions" style="display: none;">
+    <span id="selectedCount">0 talep seçildi</span>
+    <div class="bulk-buttons">
+      <button class="btn" onclick="bulkUpdateStatus()">Durum Değiştir</button>
+      <button class="btn" onclick="bulkAssign()">Sorumlu Ata</button>
+      <button class="btn" onclick="bulkUpdatePriority()">Öncelik Değiştir</button>
+      <button class="btn danger" onclick="bulkDelete()">Sil</button>
+      <button class="btn ghost" onclick="cancelBulkSelect()">İptal</button>
+    </div>
+  </div>
+
+  <div id="searchResults">
+    <div class="empty-state">
+      <span class="empty-icon">🔍</span>
+      <p>Arama yapmak için yukarıdaki formu kullanın</p>
+    </div>
+  </div>
+</section>
+
+<!-- Benzer Talepler -->
+<section class="card" id="similarSection" style="display: none;">
+  <h2>🔗 Benzer Talepler</h2>
+  <div id="similarTickets"></div>
+</section>
+
+<style>
+.search-form {
+  position: sticky;
+  top: 1rem;
+  z-index: 100;
+  box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+}
+
+.search-main {
+  display: flex;
+  gap: 0.5rem;
+  margin-bottom: 1rem;
+}
+.search-main input {
+  flex: 1;
+  padding: 0.75rem 1rem;
+  border: 2px solid #e0e0e0;
+  border-radius: 8px;
+  font-size: 1rem;
+}
+.search-main input:focus {
+  border-color: #0066cc;
+  outline: none;
+}
+
+.filter-details {
+  border-top: 1px solid #e0e0e0;
+  padding-top: 1rem;
+}
+.filter-details summary {
+  cursor: pointer;
+  font-weight: 600;
+  padding: 0.5rem 0;
+  user-select: none;
+}
+.filter-details summary:hover {
+  color: #0066cc;
+}
+
+.filter-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 1rem;
+  margin: 1rem 0;
+}
+@media (max-width: 1024px) {
+  .filter-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+@media (max-width: 768px) {
+  .filter-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.checkbox-group {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  padding: 0.5rem 0;
+}
+
+.filter-actions {
+  display: flex;
+  gap: 0.5rem;
+  justify-content: flex-end;
+  margin-top: 1rem;
+}
+
+.saved-searches {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 1rem;
+}
+.saved-search-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.5rem 1rem;
+  background: #e3f2fd;
+  border-radius: 20px;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+.saved-search-chip:hover {
+  background: #0066cc;
+  color: white;
+}
+.saved-search-chip button {
+  background: none;
+  border: none;
+  cursor: pointer;
+  opacity: 0.7;
+}
+.saved-search-chip button:hover {
+  opacity: 1;
+}
+
+.results-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 1rem;
+}
+.result-actions {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+}
+
+.bulk-actions {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 1rem;
+  background: #fff3cd;
+  border: 1px solid #ffc107;
+  border-radius: 6px;
+  margin-bottom: 1rem;
+}
+.bulk-buttons {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.result-list {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+.result-item {
+  display: flex;
+  gap: 1rem;
+  padding: 1rem;
+  border: 1px solid #e0e0e0;
+  border-radius: 8px;
+  transition: all 0.2s;
+}
+.result-item:hover {
+  border-color: #0066cc;
+  background: #f5f9ff;
+}
+.result-checkbox {
+  display: none;
+}
+.result-checkbox.active {
+  display: flex;
+  align-items: center;
+}
+.result-content {
+  flex: 1;
+}
+.result-title {
+  font-weight: 600;
+  font-size: 1.1rem;
+  margin-bottom: 0.5rem;
+}
+.result-title a {
+  color: #0066cc;
+  text-decoration: none;
+}
+.result-title a:hover {
+  text-decoration: underline;
+}
+.result-snippet {
+  color: #666;
+  font-size: 0.875rem;
+  margin-bottom: 0.5rem;
+}
+.result-meta {
+  display: flex;
+  gap: 1rem;
+  font-size: 0.75rem;
+  color: #999;
+}
+.result-badges {
+  display: flex;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
+.empty-state {
+  text-align: center;
+  padding: 4rem 2rem;
+  color: #666;
+}
+.empty-icon {
+  font-size: 4rem;
+  display: block;
+  margin-bottom: 1rem;
+  opacity: 0.5;
+}
+</style>
+
+<script>
+let currentResults = [];
+let selectedTickets = new Set();
+let bulkMode = false;
+
+// Form submit
+function performSearch(e) {
+  e.preventDefault();
+  const formData = new FormData(document.getElementById('advancedSearchForm'));
+
+  const filters = {};
+  for (const [key, value] of formData.entries()) {
+    if (value) {
+      if (filters[key]) {
+        if (!Array.isArray(filters[key])) {
+          filters[key] = [filters[key]];
+        }
+        filters[key].push(value);
+      } else {
+        filters[key] = value;
+      }
+    }
+  }
+
+  search(filters);
+}
+
+async function search(filters) {
+  const params = new URLSearchParams();
+
+  for (const [key, value] of Object.entries(filters)) {
+    if (Array.isArray(value)) {
+      value.forEach(v => params.append(key, v));
+    } else {
+      params.append(key, value);
+    }
+  }
+
+  try {
+    const res = await fetch(`/api/search?${params}`);
+    currentResults = await res.json();
+
+    renderResults(currentResults);
+
+    // Benzer talepleri göster
+    if (currentResults.length > 0 && filters.query) {
+      loadSimilarTickets(currentResults[0].id);
+    }
+  } catch (err) {
+    console.error('Arama hatası:', err);
+    document.getElementById('searchResults').innerHTML = '<p class="error">Arama başarısız oldu</p>';
+  }
+}
+
+function renderResults(results) {
+  const container = document.getElementById('searchResults');
+  document.getElementById('resultCount').textContent = results.length;
+
+  if (results.length === 0) {
+    container.innerHTML = `
+      <div class="empty-state">
+        <span class="empty-icon">🔍</span>
+        <p>Sonuç bulunamadı</p>
+      </div>
+    `;
+    return;
+  }
+
+  container.innerHTML = `
+    <div class="result-list">
+      ${results.map(ticket => `
+        <div class="result-item" data-id="${ticket.id}">
+          <div class="result-checkbox ${bulkMode ? 'active' : ''}">
+            <input type="checkbox" onchange="toggleSelect(${ticket.id})">
+          </div>
+          <div class="result-content">
+            <div class="result-title">
+              <a href="/tickets/${ticket.id}">#${ticket.id} - ${ticket.title}</a>
+            </div>
+            <div class="result-snippet">${(ticket.description || '').substring(0, 150)}...</div>
+            <div class="result-meta">
+              <span>📅 ${new Date(ticket.created_at).toLocaleDateString('tr-TR')}</span>
+              <span>👤 ${ticket.requester}</span>
+              ${ticket.assignee_name ? `<span>👷 ${ticket.assignee_name}</span>` : ''}
+              ${ticket.category_name ? `<span>📂 ${ticket.category_name}</span>` : ''}
+            </div>
+          </div>
+          <div class="result-badges">
+            <span class="tag st-${ticket.status.toLowerCase().replace('ı', 'i')}">${ticket.status}</span>
+            <span class="tag pr-${ticket.priority.toLowerCase().replace('ı', 'i')}">${ticket.priority}</span>
+          </div>
+        </div>
+      `).join('')}
+    </div>
+  `;
+}
+
+function sortResults() {
+  const sortBy = document.getElementById('sortBy').value;
+
+  const sorted = [...currentResults].sort((a, b) => {
+    switch(sortBy) {
+      case 'created_desc':
+        return new Date(b.created_at) - new Date(a.created_at);
+      case 'created_asc':
+        return new Date(a.created_at) - new Date(b.created_at);
+      case 'updated_desc':
+        return new Date(b.updated_at) - new Date(a.updated_at);
+      case 'priority':
+        const priorities = { 'Acil': 0, 'Yüksek': 1, 'Normal': 2, 'Düşük': 3 };
+        return priorities[a.priority] - priorities[b.priority];
+      default:
+        return 0;
+    }
+  });
+
+  renderResults(sorted);
+}
+
+// Toplu işlemler
+function bulkSelect() {
+  bulkMode = true;
+  document.querySelectorAll('.result-checkbox').forEach(el => el.classList.add('active'));
+  document.getElementById('bulkActionsBar').style.display = 'flex';
+}
+
+function cancelBulkSelect() {
+  bulkMode = false;
+  selectedTickets.clear();
+  document.querySelectorAll('.result-checkbox').forEach(el => el.classList.remove('active'));
+  document.querySelectorAll('.result-checkbox input').forEach(el => el.checked = false);
+  document.getElementById('bulkActionsBar').style.display = 'none';
+}
+
+function toggleSelect(id) {
+  if (selectedTickets.has(id)) {
+    selectedTickets.delete(id);
+  } else {
+    selectedTickets.add(id);
+  }
+  document.getElementById('selectedCount').textContent = `${selectedTickets.size} talep seçildi`;
+}
+
+async function bulkUpdateStatus() {
+  const status = prompt('Yeni durum (Açık, İşlemde, Çözüldü):');
+  if (!status) return;
+
+  try {
+    const res = await fetch('/api/tickets/bulk/status', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        ticket_ids: Array.from(selectedTickets),
+        status
+      })
+    });
+
+    if (res.ok) {
+      alert('Durum güncellendi');
+      performSearch(new Event('submit'));
+      cancelBulkSelect();
+    }
+  } catch (err) {
+    alert('Hata oluştu');
+  }
+}
+
+async function bulkAssign() {
+  const assigneeId = prompt('Agent ID:');
+  if (!assigneeId) return;
+
+  try {
+    const res = await fetch('/api/tickets/bulk/assign', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        ticket_ids: Array.from(selectedTickets),
+        assignee_id: parseInt(assigneeId)
+      })
+    });
+
+    if (res.ok) {
+      alert('Sorumlu atandı');
+      performSearch(new Event('submit'));
+      cancelBulkSelect();
+    }
+  } catch (err) {
+    alert('Hata oluştu');
+  }
+}
+
+// Benzer talepler
+async function loadSimilarTickets(ticketId) {
+  try {
+    const res = await fetch(`/api/tickets/${ticketId}/similar`);
+    const similar = await res.json();
+
+    if (similar.length > 0) {
+      document.getElementById('similarSection').style.display = 'block';
+      document.getElementById('similarTickets').innerHTML = similar.slice(0, 5).map(t => `
+        <div style="padding: 0.75rem; border-bottom: 1px solid #e0e0e0;">
+          <a href="/tickets/${t.id}">#${t.id} - ${t.title}</a>
+          <span style="font-size: 0.875rem; color: #666; margin-left: 0.5rem;">
+            ${((t.similarity || 0) * 100).toFixed(0)}% benzer
+          </span>
+        </div>
+      `).join('');
+    }
+  } catch (err) {
+    console.error('Benzer talepler yüklenemedi:', err);
+  }
+}
+
+// Aramayı kaydet
+async function saveSearch() {
+  const name = prompt('Arama adı:');
+  if (!name) return;
+
+  const formData = new FormData(document.getElementById('advancedSearchForm'));
+  const filters = {};
+  for (const [key, value] of formData.entries()) {
+    if (value) filters[key] = value;
+  }
+
+  try {
+    await fetch('/api/search/save', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name, filters })
+    });
+    alert('Arama kaydedildi');
+    loadSavedSearches();
+  } catch (err) {
+    alert('Kayıt hatası');
+  }
+}
+
+async function loadSavedSearches() {
+  try {
+    const res = await fetch('/api/search/saved');
+    const searches = await res.json();
+
+    document.getElementById('savedSearches').innerHTML = searches.length === 0
+      ? '<p class="muted">Kayıtlı arama yok</p>'
+      : searches.map(s => `
+          <div class="saved-search-chip" onclick="loadSavedSearch(${s.id})">
+            ${s.name}
+            <button onclick="event.stopPropagation(); deleteSavedSearch(${s.id})">×</button>
+          </div>
+        `).join('');
+  } catch (err) {
+    console.error('Kayıtlı aramalar yüklenemedi:', err);
+  }
+}
+
+function toggleCustomDates() {
+  const range = document.getElementById('dateRange').value;
+  document.getElementById('customDateFields').style.display = range === 'custom' ? 'block' : 'none';
+}
+
+function resetFilters() {
+  document.getElementById('advancedSearchForm').reset();
+  document.getElementById('customDateFields').style.display = 'none';
+}
+
+async function exportResults() {
+  const ids = currentResults.map(r => r.id);
+  window.location.href = `/api/tickets/export?ids=${ids.join(',')}`;
+}
+
+// Sayfa yüklendiğinde
+document.addEventListener('DOMContentLoaded', async function() {
+  // Kategorileri yükle
+  try {
+    const cats = await fetch('/api/categories').then(r => r.json());
+    document.getElementById('categoryFilter').innerHTML += cats.map(c =>
+      `<option value="${c.id}">${c.name}</option>`
+    ).join('');
+  } catch (e) {}
+
+  // Agent'ları yükle
+  try {
+    const agents = await fetch('/api/agents').then(r => r.json());
+    document.getElementById('assigneeFilter').innerHTML += agents.map(a =>
+      `<option value="${a.id}">${a.name}</option>`
+    ).join('');
+  } catch (e) {}
+
+  // Kullanıcıları yükle
+  try {
+    const users = await fetch('/api/users').then(r => r.json());
+    document.getElementById('creatorFilter').innerHTML += users.map(u =>
+      `<option value="${u.id}">${u.full_name}</option>`
+    ).join('');
+  } catch (e) {}
+
+  // Departmanları yükle
+  try {
+    const depts = await fetch('/api/departments').then(r => r.json());
+    document.getElementById('departmentFilter').innerHTML += depts.map(d =>
+      `<option value="${d.id}">${d.name}</option>`
+    ).join('');
+  } catch (e) {}
+
+  // Lokasyonları yükle
+  try {
+    const locs = await fetch('/api/locations').then(r => r.json());
+    document.getElementById('locationFilter').innerHTML += locs.map(l =>
+      `<option value="${l.id}">${l.name}</option>`
+    ).join('');
+  } catch (e) {}
+
+  loadSavedSearches();
+});
+</script>
+
+<%- include('partials/footer') %>

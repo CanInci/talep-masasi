@@ -1,69 +1,550 @@
 <%- include('partials/header', { title: 'Panel', nav: 'dash' }) %>
+
 <div class="page-head">
   <div>
     <span class="role-chip">IT Yönetim Paneli</span>
-    <h1>Raporlar</h1>
-    <p class="sub">Talep yoğunluğu, dağılım ve çözüm performansı.</p>
+    <h1>Dashboard</h1>
+    <p class="sub">Talep yoğunluğu, dağılım ve performans metrikleri.</p>
   </div>
-  <a class="btn" href="/">Tüm talepler</a>
+  <div class="head-actions">
+    <select id="dateRange" onchange="loadDashboard()">
+      <option value="7">Son 7 gün</option>
+      <option value="30" selected>Son 30 gün</option>
+      <option value="90">Son 90 gün</option>
+    </select>
+    <a class="btn" href="/reports">📊 Detaylı Raporlar</a>
+  </div>
 </div>
 
+<!-- Ana Metrikler -->
 <section class="kpis">
-  <div class="kpi"><span>Toplam talep</span><b><%= total %></b></div>
-  <div class="kpi"><span>Aktif (çözülmemiş)</span><b><%= active %></b></div>
-  <div class="kpi"><span>Çözülen</span><b><%= solvedCount %></b></div>
-  <div class="kpi"><span>Ortalama çözüm süresi</span><b class="kpi-text"><%= avg || '—' %></b></div>
+  <div class="kpi">
+    <span>Toplam Talep</span>
+    <b id="totalTickets"><%= total %></b>
+    <small id="totalChange"></small>
+  </div>
+  <div class="kpi">
+    <span>Açık Talepler</span>
+    <b id="openTickets"><%= active %></b>
+    <small id="openChange"></small>
+  </div>
+  <div class="kpi">
+    <span>Çözülen</span>
+    <b id="resolvedTickets"><%= solvedCount %></b>
+    <small class="positive">↑ <%= ((solvedCount / (total || 1)) * 100).toFixed(0) %>%</small>
+  </div>
+  <div class="kpi">
+    <span>Ort. Çözüm Süresi</span>
+    <b class="kpi-text" id="avgResolution"><%= avg || '—' %></b>
+    <small id="resolutionChange"></small>
+  </div>
+  <div class="kpi">
+    <span>İlk Yanıt Süresi</span>
+    <b class="kpi-text" id="firstResponse">—</b>
+    <small id="responseChange"></small>
+  </div>
+  <div class="kpi warning">
+    <span>SLA İhlalleri</span>
+    <b id="slaBreaches">0</b>
+    <small id="slaChange"></small>
+  </div>
 </section>
 
+<!-- Kritik Uyarılar -->
+<div id="alertsSection"></div>
+
 <%
-  const COL = { 'Açık': '#0b7499', 'İşlemde': '#d08a1e', 'Çözüldü': '#2c7a55', 'Düşük': '#94a3b0', 'Normal': '#4f86ad', 'Yüksek': '#d08a1e', 'Acil': '#c0392b' };
+  const COL = {
+    'Açık': '#0b7499',
+    'İşlemde': '#d08a1e',
+    'Çözüldü': '#2c7a55',
+    'Düşük': '#94a3b0',
+    'Normal': '#4f86ad',
+    'Yüksek': '#d08a1e',
+    'Acil': '#c0392b'
+  };
   const sum = byStatus.reduce((a, x) => a + x.n, 0);
   let acc = 0;
-  const stops = byStatus.map(x => { const from = acc; acc += sum ? (x.n / sum) * 100 : 0; return COL[x.label] + ' ' + from.toFixed(2) + '% ' + acc.toFixed(2) + '%'; });
+  const stops = byStatus.map(x => {
+    const from = acc;
+    acc += sum ? (x.n / sum) * 100 : 0;
+    return COL[x.label] + ' ' + from.toFixed(2) + '% ' + acc.toFixed(2) + '%';
+  });
   const donut = sum ? 'conic-gradient(' + stops.join(', ') + ')' : '#e0e5eb';
   const maxDay = Math.max(1, ...days.map(d => d.n));
-  const bars = (list, color) => { const m = Math.max(1, ...list.map(x => x.n)); return list.map(x => ({ label: x.label, n: x.n, w: (x.n / m) * 100, color: color || COL[x.label] || '#0b7499' })); };
+  const bars = (list, color) => {
+    const m = Math.max(1, ...list.map(x => x.n));
+    return list.map(x => ({
+      label: x.label,
+      n: x.n,
+      w: (x.n / m) * 100,
+      color: color || COL[x.label] || '#0b7499'
+    }));
+  };
 %>
 
 <div class="charts">
+  <!-- Durum Dağılımı -->
   <section class="card">
-    <h2>Durum dağılımı</h2>
+    <h2>Durum Dağılımı</h2>
     <div class="donut-row">
-      <div class="donut" style="background: <%= donut %>"><span><%= sum %></span></div>
+      <div class="donut" style="background: <%= donut %>">
+        <span><%= sum %></span>
+      </div>
       <ul class="legend">
-        <% byStatus.forEach(x => { %><li><i style="background: <%= COL[x.label] %>"></i><%= x.label %> <b><%= x.n %></b></li><% }) %>
+        <% byStatus.forEach(x => { %>
+          <li>
+            <i style="background: <%= COL[x.label] %>"></i>
+            <%= x.label %> <b><%= x.n %></b>
+            <small>(<%= ((x.n / (sum || 1)) * 100).toFixed(0) %>%)</small>
+          </li>
+        <% }) %>
       </ul>
     </div>
   </section>
 
+  <!-- Trend -->
   <section class="card">
-    <h2>Son 7 günde açılan talepler</h2>
+    <h2>Talep Trendi (Son 7 Gün)</h2>
     <div class="cols">
       <% days.forEach(d => { %>
-        <div class="col"><b><%= d.n %></b><i style="height: <%= Math.max(4, (d.n / maxDay) * 100) %>%"></i><span><%= d.label %></span></div>
+        <div class="col">
+          <b><%= d.n %></b>
+          <i style="height: <%= Math.max(4, (d.n / maxDay) * 100) %>%"></i>
+          <span><%= d.label %></span>
+        </div>
       <% }) %>
     </div>
   </section>
 
+  <!-- Kategori -->
   <section class="card">
-    <h2>Kategoriye göre</h2>
+    <h2>Kategoriye Göre Dağılım</h2>
     <% bars(byCategory, '#0b7499').forEach(x => { %>
-      <div class="hbar"><span><%= x.label %></span><div class="track"><i style="width: <%= x.w %>%; background: <%= x.color %>"></i></div><b><%= x.n %></b></div>
+      <div class="hbar">
+        <span><%= x.label %></span>
+        <div class="track">
+          <i style="width: <%= x.w %>%; background: <%= x.color %>"></i>
+        </div>
+        <b><%= x.n %></b>
+      </div>
     <% }) %>
   </section>
 
+  <!-- Öncelik -->
   <section class="card">
-    <h2>Önceliğe göre</h2>
+    <h2>Önceliğe Göre</h2>
     <% bars(byPriority).forEach(x => { %>
-      <div class="hbar"><span><%= x.label %></span><div class="track"><i style="width: <%= x.w %>%; background: <%= x.color %>"></i></div><b><%= x.n %></b></div>
+      <div class="hbar">
+        <span><%= x.label %></span>
+        <div class="track">
+          <i style="width: <%= x.w %>%; background: <%= x.color %>"></i>
+        </div>
+        <b><%= x.n %></b>
+      </div>
     <% }) %>
   </section>
 
+  <!-- Agent Performansı -->
   <section class="card wide">
-    <h2>Sorumlu başına açık talep</h2>
+    <h2>Agent Başına Açık Talep</h2>
     <% bars(byAgent, '#5b46a8').forEach(x => { %>
-      <div class="hbar"><span><%= x.label %></span><div class="track"><i style="width: <%= x.w %>%; background: <%= x.color %>"></i></div><b><%= x.n %></b></div>
+      <div class="hbar">
+        <span><%= x.label %></span>
+        <div class="track">
+          <i style="width: <%= x.w %>%; background: <%= x.color %>"></i>
+        </div>
+        <b><%= x.n %></b>
+      </div>
     <% }) %>
+  </section>
+
+  <!-- Departman/Lokasyon -->
+  <section class="card" id="departmentChart">
+    <h2>Departmana Göre</h2>
+    <div id="departmentBars"></div>
+  </section>
+
+  <section class="card" id="locationChart">
+    <h2>Lokasyona Göre</h2>
+    <div id="locationBars"></div>
+  </section>
+
+  <!-- SLA Uyumu -->
+  <section class="card">
+    <h2>SLA Uyum Oranı</h2>
+    <div id="slaChart"></div>
+  </section>
+
+  <!-- En Aktif Kullanıcılar -->
+  <section class="card">
+    <h2>En Çok Talep Açanlar</h2>
+    <div id="topUsers"></div>
   </section>
 </div>
+
+<style>
+.page-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  margin-bottom: 2rem;
+}
+.head-actions {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+}
+#dateRange {
+  padding: 0.5rem;
+  border: 1px solid #ccc;
+  border-radius: 4px;
+}
+
+.kpis {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 1rem;
+  margin-bottom: 2rem;
+}
+.kpi {
+  background: white;
+  border: 1px solid #e0e5eb;
+  border-radius: 8px;
+  padding: 1.5rem;
+  display: flex;
+  flex-direction: column;
+}
+.kpi.warning {
+  border-left: 4px solid #ff6b6b;
+}
+.kpi span {
+  font-size: 0.875rem;
+  color: #666;
+  margin-bottom: 0.5rem;
+}
+.kpi b {
+  font-size: 2rem;
+  font-weight: 600;
+  color: #333;
+  margin-bottom: 0.25rem;
+}
+.kpi b.kpi-text {
+  font-size: 1.5rem;
+}
+.kpi small {
+  font-size: 0.75rem;
+  color: #666;
+}
+.kpi small.positive {
+  color: #2c7a55;
+}
+.kpi small.negative {
+  color: #c0392b;
+}
+
+.alerts {
+  background: #fff3cd;
+  border-left: 4px solid #ffc107;
+  padding: 1rem;
+  margin-bottom: 2rem;
+  border-radius: 4px;
+}
+.alerts h3 {
+  margin: 0 0 0.5rem 0;
+  color: #856404;
+}
+.alert-item {
+  padding: 0.5rem 0;
+  border-bottom: 1px solid #ffeaa7;
+}
+.alert-item:last-child {
+  border-bottom: none;
+}
+
+.charts {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 1.5rem;
+}
+.card.wide {
+  grid-column: span 2;
+}
+@media (max-width: 1024px) {
+  .charts {
+    grid-template-columns: 1fr;
+  }
+  .card.wide {
+    grid-column: span 1;
+  }
+}
+
+.donut-row {
+  display: flex;
+  gap: 2rem;
+  align-items: center;
+}
+.donut {
+  width: 160px;
+  height: 160px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+}
+.donut::before {
+  content: '';
+  position: absolute;
+  width: 100px;
+  height: 100px;
+  background: white;
+  border-radius: 50%;
+}
+.donut span {
+  position: relative;
+  z-index: 1;
+  font-size: 1.5rem;
+  font-weight: 600;
+}
+.legend {
+  flex: 1;
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+.legend li {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.5rem 0;
+}
+.legend i {
+  width: 16px;
+  height: 16px;
+  border-radius: 3px;
+}
+.legend b {
+  margin-left: auto;
+}
+.legend small {
+  color: #666;
+  font-size: 0.875rem;
+}
+
+.cols {
+  display: flex;
+  gap: 0.5rem;
+  align-items: flex-end;
+  height: 180px;
+  margin-top: 1rem;
+}
+.col {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.5rem;
+}
+.col b {
+  font-size: 1rem;
+}
+.col i {
+  width: 100%;
+  background: linear-gradient(to top, #0b7499, #4f86ad);
+  border-radius: 4px 4px 0 0;
+  min-height: 4px;
+}
+.col span {
+  font-size: 0.75rem;
+  color: #666;
+  text-align: center;
+}
+
+.hbar {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  padding: 0.75rem 0;
+  border-bottom: 1px solid #f0f0f0;
+}
+.hbar:last-child {
+  border-bottom: none;
+}
+.hbar span {
+  min-width: 120px;
+  font-size: 0.875rem;
+}
+.hbar .track {
+  flex: 1;
+  height: 20px;
+  background: #f0f0f0;
+  border-radius: 10px;
+  overflow: hidden;
+}
+.hbar .track i {
+  display: block;
+  height: 100%;
+  border-radius: 10px;
+  transition: width 0.3s ease;
+}
+.hbar b {
+  min-width: 40px;
+  text-align: right;
+}
+</style>
+
+<script>
+let currentRange = 30;
+
+async function loadDashboard() {
+  currentRange = parseInt(document.getElementById('dateRange').value);
+
+  const startDate = new Date();
+  startDate.setDate(startDate.getDate() - currentRange);
+  const endDate = new Date();
+
+  try {
+    const res = await fetch(`/api/reports/dashboard?start=${startDate.toISOString()}&end=${endDate.toISOString()}`);
+    const data = await res.json();
+
+    // Metrikleri güncelle
+    updateMetrics(data);
+
+    // Departman ve lokasyon grafiklerini güncelle
+    updateDepartmentChart(data.byDepartment);
+    updateLocationChart(data.byLocation);
+
+    // SLA grafiğini güncelle
+    updateSLAChart(data.sla);
+
+    // En aktif kullanıcıları güncelle
+    updateTopUsers(data.topRequesters);
+
+    // Kritik uyarıları göster
+    showAlerts(data.alerts);
+
+  } catch (err) {
+    console.error('Dashboard yüklenemedi:', err);
+  }
+}
+
+function updateMetrics(data) {
+  if (data.firstResponseTime) {
+    document.getElementById('firstResponse').textContent = formatMinutes(data.firstResponseTime);
+  }
+
+  if (data.slaBreaches !== undefined) {
+    document.getElementById('slaBreaches').textContent = data.slaBreaches;
+  }
+}
+
+function updateDepartmentChart(data) {
+  if (!data || data.length === 0) {
+    document.getElementById('departmentBars').innerHTML = '<p class="muted">Veri yok</p>';
+    return;
+  }
+
+  const max = Math.max(...data.map(d => d.count));
+  document.getElementById('departmentBars').innerHTML = data.map(d => `
+    <div class="hbar">
+      <span>${d.name}</span>
+      <div class="track">
+        <i style="width: ${(d.count / max) * 100}%; background: #4f86ad"></i>
+      </div>
+      <b>${d.count}</b>
+    </div>
+  `).join('');
+}
+
+function updateLocationChart(data) {
+  if (!data || data.length === 0) {
+    document.getElementById('locationBars').innerHTML = '<p class="muted">Veri yok</p>';
+    return;
+  }
+
+  const max = Math.max(...data.map(d => d.count));
+  document.getElementById('locationBars').innerHTML = data.map(d => `
+    <div class="hbar">
+      <span>${d.name}</span>
+      <div class="track">
+        <i style="width: ${(d.count / max) * 100}%; background: #5b46a8"></i>
+      </div>
+      <b>${d.count}</b>
+    </div>
+  `).join('');
+}
+
+function updateSLAChart(data) {
+  if (!data) {
+    document.getElementById('slaChart').innerHTML = '<p class="muted">SLA verisi yok</p>';
+    return;
+  }
+
+  const complianceRate = ((data.within_sla / (data.total || 1)) * 100).toFixed(1);
+
+  document.getElementById('slaChart').innerHTML = `
+    <div style="text-align: center; padding: 2rem;">
+      <div style="font-size: 3rem; font-weight: 600; color: ${complianceRate >= 90 ? '#2c7a55' : complianceRate >= 75 ? '#d08a1e' : '#c0392b'}">
+        ${complianceRate}%
+      </div>
+      <p style="margin-top: 0.5rem; color: #666;">
+        ${data.within_sla} / ${data.total} talep hedef sürede çözüldü
+      </p>
+      ${data.breached > 0 ? `<p style="color: #c0392b; margin-top: 0.5rem;">⚠️ ${data.breached} SLA ihlali</p>` : ''}
+    </div>
+  `;
+}
+
+function updateTopUsers(data) {
+  if (!data || data.length === 0) {
+    document.getElementById('topUsers').innerHTML = '<p class="muted">Veri yok</p>';
+    return;
+  }
+
+  const max = Math.max(...data.map(d => d.count));
+  document.getElementById('topUsers').innerHTML = data.slice(0, 5).map((d, idx) => `
+    <div class="hbar">
+      <span>${idx + 1}. ${d.name}</span>
+      <div class="track">
+        <i style="width: ${(d.count / max) * 100}%; background: #0b7499"></i>
+      </div>
+      <b>${d.count}</b>
+    </div>
+  `).join('');
+}
+
+function showAlerts(alerts) {
+  const section = document.getElementById('alertsSection');
+
+  if (!alerts || alerts.length === 0) {
+    section.innerHTML = '';
+    return;
+  }
+
+  section.innerHTML = `
+    <div class="alerts">
+      <h3>⚠️ Kritik Uyarılar</h3>
+      ${alerts.map(a => `
+        <div class="alert-item">
+          <strong>${a.title}</strong> - ${a.message}
+          ${a.ticket_id ? `<a href="/tickets/${a.ticket_id}">Görüntüle</a>` : ''}
+        </div>
+      `).join('')}
+    </div>
+  `;
+}
+
+function formatMinutes(minutes) {
+  if (minutes < 60) return `${Math.round(minutes)} dk`;
+  const hours = Math.floor(minutes / 60);
+  const mins = Math.round(minutes % 60);
+  return `${hours}s ${mins}dk`;
+}
+
+// Sayfa yüklendiğinde ve her 60 saniyede bir güncelle
+loadDashboard();
+setInterval(loadDashboard, 60000);
+</script>
+
 <%- include('partials/footer') %>
