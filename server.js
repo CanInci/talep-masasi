@@ -1,4 +1,10 @@
-require('dotenv').config();
+// Load .env file in local development (optional on Render)
+try {
+  require('dotenv').config();
+} catch (err) {
+  // dotenv not available, using system environment variables
+}
+
 const { createPool } = require('./db');
 const { init } = require('./db');
 const { createApp } = require('./app');
