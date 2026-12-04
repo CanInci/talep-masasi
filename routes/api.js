@@ -11,7 +11,6 @@ function createAPIRoutes(pool) {
   const kb = require('../lib/knowledge-base');
   const sla = require('../lib/sla');
   const assets = require('../lib/assets');
-  const reports = require('../lib/reports');
   const timeTracking = require('../lib/time-tracking');
   const audit = require('../lib/audit');
   const advancedSearch = require('../lib/advanced-search');
@@ -547,89 +546,6 @@ function createAPIRoutes(pool) {
     } catch (err) {
       console.error(err);
       res.status(500).json({ error: 'Audit logları yüklenemedi' });
-    }
-  });
-
-  // ============================================
-  // REPORTS API
-  // ============================================
-  router.get('/reports/basic-stats', requireIT, async (req, res) => {
-    try {
-      const stats = await reports.getBasicStats(pool, req.query);
-      res.json(stats);
-    } catch (err) {
-      console.error(err);
-      res.status(500).json({ error: 'İstatistikler yüklenemedi' });
-    }
-  });
-
-  router.get('/reports/agent-performance', requireIT, async (req, res) => {
-    try {
-      const performance = await reports.getAgentPerformance(pool, req.query);
-      res.json(performance);
-    } catch (err) {
-      console.error(err);
-      res.status(500).json({ error: 'Agent performansı yüklenemedi' });
-    }
-  });
-
-  router.get('/reports/sla-compliance', requireIT, async (req, res) => {
-    try {
-      const compliance = await reports.getSLACompliance(pool, req.query);
-      res.json(compliance);
-    } catch (err) {
-      console.error(err);
-      res.status(500).json({ error: 'SLA verileri yüklenemedi' });
-    }
-  });
-
-  router.get('/reports/satisfaction', requireIT, async (req, res) => {
-    try {
-      const satisfaction = await reports.getSatisfactionReport(pool, req.query);
-      res.json(satisfaction);
-    } catch (err) {
-      console.error(err);
-      res.status(500).json({ error: 'Memnuniyet verileri yüklenemedi' });
-    }
-  });
-
-  router.get('/reports/time-tracking', requireIT, async (req, res) => {
-    try {
-      const timeData = await reports.getTimeTrackingReport(pool, req.query);
-      res.json(timeData);
-    } catch (err) {
-      console.error(err);
-      res.status(500).json({ error: 'Zaman takibi verileri yüklenemedi' });
-    }
-  });
-
-  router.post('/reports/save', requireIT, async (req, res) => {
-    try {
-      const saved = await reports.saveReport(pool, req.user.id, req.body);
-      res.json(saved);
-    } catch (err) {
-      console.error(err);
-      res.status(500).json({ error: 'Rapor kaydedilemedi' });
-    }
-  });
-
-  router.get('/reports/saved', requireIT, async (req, res) => {
-    try {
-      const savedReports = await reports.getSavedReports(pool, req.user.id);
-      res.json(savedReports);
-    } catch (err) {
-      console.error(err);
-      res.status(500).json({ error: 'Kayıtlı raporlar yüklenemedi' });
-    }
-  });
-
-  router.get('/reports/saved/:id', requireIT, async (req, res) => {
-    try {
-      const report = await reports.getSavedReport(pool, req.params.id, req.user.id);
-      res.json(report);
-    } catch (err) {
-      console.error(err);
-      res.status(500).json({ error: 'Rapor yüklenemedi' });
     }
   });
 
