@@ -439,7 +439,16 @@ function switchReportTab(tab, event) {
   loadReport();
 }
 
+let isLoadingReport = false;
+
 async function loadReport() {
+  // Prevent multiple simultaneous loads
+  if (isLoadingReport) {
+    console.log('Rapor zaten yükleniyor...');
+    return;
+  }
+
+  isLoadingReport = true;
   const params = new URLSearchParams(currentFilters);
 
   try {
@@ -456,12 +465,29 @@ async function loadReport() {
     }
   } catch (err) {
     console.error('Rapor yüklenemedi:', err);
-    alert('Rapor oluşturulurken bir hata oluştu.');
+
+    // Show error message in UI instead of alert
+    const errorDiv = document.createElement('div');
+    errorDiv.className = 'error-banner';
+    errorDiv.style.cssText = 'position:fixed;top:20px;left:50%;transform:translateX(-50%);background:#ff3b30;color:#fff;padding:16px 24px;border-radius:12px;box-shadow:0 4px 12px rgba(0,0,0,0.3);z-index:9999;max-width:500px;';
+    errorDiv.innerHTML = `
+      <strong>❌ Rapor yüklenemedi</strong><br>
+      <small>${err.message || 'Lütfen IT hesabıyla giriş yaptığınızdan emin olun.'}</small>
+    `;
+    document.body.appendChild(errorDiv);
+
+    setTimeout(() => errorDiv.remove(), 5000);
+  } finally {
+    isLoadingReport = false;
   }
 }
 
 async function loadOverview(params) {
   const res = await fetch(`/api/reports/basic-stats?${params}`);
+  if (!res.ok) {
+    const errorText = await res.text();
+    throw new Error(`API Hatası (${res.status}): ${errorText || 'Lütfen IT hesabıyla giriş yapın'}`);
+  }
   const data = await res.json();
 
   document.getElementById('ticketStats').innerHTML = `
@@ -486,6 +512,10 @@ async function loadOverview(params) {
 
 async function loadAgentReport(params) {
   const res = await fetch(`/api/reports/agent-performance?${params}`);
+  if (!res.ok) {
+    const errorText = await res.text();
+    throw new Error(`API Hatası (${res.status}): ${errorText || 'Veri alınamadı'}`);
+  }
   const agents = await res.json();
 
   document.getElementById('agentTable').innerHTML = `
@@ -516,6 +546,10 @@ async function loadAgentReport(params) {
 
 async function loadSLAReport(params) {
   const res = await fetch(`/api/reports/sla-compliance?${params}`);
+  if (!res.ok) {
+    const errorText = await res.text();
+    throw new Error(`API Hatası (${res.status}): ${errorText || 'Veri alınamadı'}`);
+  }
   const data = await res.json();
 
   const complianceRate = data.total ? ((data.within_sla / data.total) * 100).toFixed(1) : 0;
@@ -542,6 +576,10 @@ async function loadSLAReport(params) {
 
 async function loadSatisfactionReport(params) {
   const res = await fetch(`/api/reports/satisfaction?${params}`);
+  if (!res.ok) {
+    const errorText = await res.text();
+    throw new Error(`API Hatası (${res.status}): ${errorText || 'Veri alınamadı'}`);
+  }
   const data = await res.json();
 
   const total = (data.score_5 || 0) + (data.score_4 || 0) + (data.score_3 || 0) + (data.score_2 || 0) + (data.score_1 || 0);
@@ -570,6 +608,10 @@ async function loadSatisfactionReport(params) {
 
 async function loadTimeReport(params) {
   const res = await fetch(`/api/reports/time-tracking?${params}`);
+  if (!res.ok) {
+    const errorText = await res.text();
+    throw new Error(`API Hatası (${res.status}): ${errorText || 'Veri alınamadı'}`);
+  }
   const data = await res.json();
 
   document.getElementById('timeMetrics').innerHTML = `
