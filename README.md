@@ -393,6 +393,8 @@ Sorularınız için issue açabilir veya pull request gönderebilirsiniz.
 
 - `APP_URL`: Teams/Slack bildirimlerindeki "Talebi görüntüle" bağlantısı için (örn. `https://troy-talep-masasi.onrender.com`)
 - `LOAD_SAMPLE_DATA=false`: örnek KB makaleleri, hazır yanıtlar ve varlıklar yüklenmesin
+- `SHOW_DEMO_ACCOUNTS=true` veya `RESET_DEMO_PASSWORDS=true`: açılışta örnek hesapların parolası `IT_PASSWORD` / `USER_PASSWORD` ile eşitlenir
+- Tek bir hesabın parolası: `npm run reset-password -- admin YeniParola123`
 
 **Notlar**
 
