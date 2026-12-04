@@ -244,6 +244,26 @@ async function loadCategories() {
   }
 }
 
+// Lokasyonları yükle
+async function loadLocations() {
+  try {
+    const res = await fetch('/api/locations');
+    const locations = await res.json();
+
+    const locationSelect = document.getElementById('locationSelect');
+    if (locationSelect) {
+      locations.forEach(location => {
+        const option = document.createElement('option');
+        option.value = location;
+        option.textContent = location;
+        locationSelect.appendChild(option);
+      });
+    }
+  } catch (err) {
+    console.error('Lokasyonlar yüklenemedi:', err);
+  }
+}
+
 // Kategori özel alanlarını yükle
 async function loadCategoryFields(categoryId) {
   try {
@@ -447,8 +467,9 @@ document.getElementById('ticketForm').addEventListener('submit', async function(
   }
 });
 
-// Sayfa yüklenince kategorileri yükle
+// Sayfa yüklenince kategorileri ve lokasyonları yükle
 loadCategories();
+loadLocations();
 </script>
 
 <%- include('partials/footer') %>

@@ -298,6 +298,26 @@ function createAPIRoutes(pool) {
   });
 
   // ============================================
+  // LOCATIONS API
+  // ============================================
+  router.get('/locations', async (req, res) => {
+    try {
+      // Hardcoded locations list
+      const locations = [
+        'Lojistik', 'Vadi İst.', 'Mavibahçe', 'Meydan', 'Antalya', 'Alanya',
+        'Aydın', 'Florya', 'Koru Florya', 'İzmir İstinyePark', 'Troy Bursa',
+        'Sakarya', 'İzmit', 'Şanlıurfa', 'Merkez', 'Akbatı', 'Eskişehir',
+        'Agora', 'Ankara', 'Galataport', 'Marmarapark', 'Kozyatağı', 'Denizli',
+        'İst. İstinyePark', 'City\'s', 'Kanyon'
+      ];
+      res.json(locations.sort());
+    } catch (err) {
+      console.error(err);
+      res.status(500).json({ error: 'Lokasyonlar yüklenemedi' });
+    }
+  });
+
+  // ============================================
   // TIME TRACKING API
   // ============================================
   router.get('/tickets/:id/time', async (req, res) => {
