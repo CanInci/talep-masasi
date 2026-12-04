@@ -58,7 +58,7 @@
       </div>
       <div class="user-chip" title="<%= user.full_name %> · <%= ROLES[user.role] || '' %>">
         <i class="av"><%= initials(user.full_name) %></i>
-        <span class="u-name"><%= user.full_name %><small><%= ROLES[user.role] || 'Kullanıcı' %><%= user.location && !isIT ? ' · ' + user.location : '' %></small></span>
+        <span class="u-name"><%= user.full_name %><small><%= user.title || ROLES[user.role] || 'Kullanıcı' %><%= user.location && !isIT ? ' · ' + user.location : '' %></small></span>
         <form method="post" action="/logout"><button class="icon-btn logout" type="submit" title="Çıkış yap" aria-label="Çıkış yap"><svg class="ic" viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/></svg></button></form>
       </div>
       <% } %>

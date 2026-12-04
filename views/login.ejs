@@ -33,8 +33,8 @@
       <h2>Örnek hesaplar <small>(sunum modu)</small></h2>
       <% demo.forEach(d => { %>
         <button type="button" class="demo-acc" data-u="<%= d.username %>" data-p="<%= d.password %>">
-          <i class="av <%= d.role === 'it' ? 'it' : '' %>"><%= initials(d.label) %></i>
-          <span><b><%= d.label %></b><small><%= d.role === 'it' ? 'IT hesabı · tüm talepleri yönetir' : 'Çalışan · kendi taleplerini görür' %></small></span>
+          <i class="av <%= ['it','admin'].includes(d.role) ? 'it' : '' %>"><%= initials(d.label) %></i>
+          <span><b><%= d.label %></b><small><%= d.sub === ROLES[d.role] ? d.sub : d.sub + ' · ' + ROLES[d.role] %></small></span>
         </button>
       <% }) %>
     </div>

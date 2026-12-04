@@ -382,12 +382,16 @@ Sorularınız için issue açabilir veya pull request gönderebilirsiniz.
 
 **Roller (RBAC)**
 
-| Hesap | Rol | Parola |
-|---|---|---|
-| `admin` | Sistem Yöneticisi: her şey ve Admin paneli | `IT_PASSWORD` |
-| `it` | Destek Uzmanı: tüm talepler, iç not, varlıklar | `IT_PASSWORD` |
-| `yonetici` | Birim Yöneticisi: kendi departmanının talepleri, pano, SLA uyarıları | `USER_PASSWORD` |
-| `magaza`, `depo`, `muhasebe`, `ik` | Standart Kullanıcı | `USER_PASSWORD` |
+Hesaplar kişiseldir; departman, mağaza ve unvan kişinin bilgisidir, zimmetler de kişiye yapılır.
+
+| Kullanıcı adı | Kişi | Rol | Parola |
+|---|---|---|---|
+| `can.inci` | Can İnci | Sistem Yöneticisi | `IT_PASSWORD` |
+| `ayse.demir`, `mehmet.kaya`, `zeynep.aydin` | IT ekibi | Destek Uzmanı | `IT_PASSWORD` |
+| `burak.sahin` | Mağaza Operasyon Müdürü | Birim Yöneticisi | `USER_PASSWORD` |
+| `elif.arslan` (Kanyon), `murat.celik` (Depo), `selin.yildiz` (Muhasebe), `deniz.koc` (İK) | Çalışanlar | Standart Kullanıcı | `USER_PASSWORD` |
+
+Eski birim hesapları (`it`, `depo`, `muhasebe`, `ik`, `magaza`, `yonetici`, `admin`) ilk açılışta bu kişilere dönüştürülür; talepleri, mesajları ve zimmetleri korunur. Yeni kişiler Yönetim → Kullanıcılar'dan eklenir.
 
 **Yeni ortam değişkenleri (opsiyonel)**
 

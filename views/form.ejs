@@ -58,7 +58,8 @@
     <% if (isIT) { %>
     <label class="field <%= errors.requester ? 'bad' : '' %>">
       <span>Talep Sahibi <strong>*</strong></span>
-      <input name="requester" maxlength="80" required minlength="2" value="<%= t.requester || '' %>" placeholder="Ad Soyad veya birim">
+      <input name="requester" maxlength="80" required minlength="2" value="<%= t.requester || '' %>" placeholder="Ad Soyad" list="peopleList" autocomplete="off">
+      <datalist id="peopleList"><% (typeof people !== 'undefined' ? people : []).forEach(p => { %><option value="<%= p.full_name %>"><%= [p.title, p.department, p.location].filter(Boolean).join(' · ') %></option><% }) %></datalist>
       <em class="err" data-err="requester"><%= errors.requester || '' %></em>
     </label>
 
@@ -73,6 +74,16 @@
 
   <% if (!isIT) { %>
     <p class="hint">Talep sahibi: <b><%= user.full_name %></b></p>
+  <% } %>
+
+  <% if (mode === 'new' && myAssets && myAssets.length) { %>
+  <label class="field">
+    <span>İlgili cihaz <small>(zimmetinizdeki)</small></span>
+    <select name="asset_id">
+      <option value="">Cihazla ilgili değil / bilmiyorum</option>
+      <% myAssets.forEach(a => { %><option value="<%= a.id %>"><%= a.name %> · <%= a.asset_tag %><%= a.serial_number ? ' · SN ' + a.serial_number : '' %></option><% }) %>
+    </select>
+  </label>
   <% } %>
 
   <!-- Dinamik Kategori Alanları (JavaScript ile eklenecek) -->

@@ -248,24 +248,36 @@ function createAPIRoutes(pool, ctx) {
     res.json({ owner, linked });
   }));
 
+  // Destek uzmanı / sistem yöneticisi hesapları atama listesinde kişi olarak yer alır
+  async function ensureAgent(u) {
+    const a = (await pool.query('SELECT id FROM agents WHERE user_id = $1', [u.id])).rows[0];
+    const active = ['it', 'admin'].includes(u.role) && u.is_active !== false;
+    if (a) return pool.query('UPDATE agents SET name = $1, is_active = $2 WHERE id = $3', [u.full_name, active, a.id]).catch(() => {});
+    if (active) {
+      await pool.query(`INSERT INTO agents (name, user_id) VALUES ($1,$2)
+        ON CONFLICT (name) DO UPDATE SET user_id = EXCLUDED.user_id, is_active = TRUE`, [u.full_name, u.id]);
+    }
+  }
+
   // ============ KULLANICILAR / UZMANLAR / DEPARTMAN / LOKASYON ============
   router.get('/users', requireIT, h(async (req, res) => {
     const r = await pool.query(
-      `SELECT id, username, full_name, email, role, department, location, COALESCE(is_active, TRUE) AS is_active, last_login
+      `SELECT id, username, full_name, title, email, role, department, location, COALESCE(is_active, TRUE) AS is_active, last_login
        FROM users ORDER BY full_name`);
     res.json(r.rows);
   }));
   router.post('/users', requireAdmin, h(async (req, res) => {
-    const d = { username: str(req.body.username, 40).toLowerCase(), full_name: str(req.body.full_name, 80), role: str(req.body.role, 20),
+    const d = { username: str(req.body.username, 40).toLowerCase(), full_name: str(req.body.full_name, 80), role: str(req.body.role, 20), title: str(req.body.title, 80) || null,
       department: str(req.body.department, 50) || null, location: str(req.body.location, 100) || null, password: String(req.body.password || '') };
     if (!/^[a-z0-9._-]{2,40}$/.test(d.username) || d.full_name.length < 2) return res.status(400).json({ error: 'Kullanıcı adı ve ad soyad gerekli' });
     if (!['user', 'it', 'manager', 'admin'].includes(d.role)) return res.status(400).json({ error: 'Geçersiz rol' });
     if (d.password.length < 6) return res.status(400).json({ error: 'Parola en az 6 karakter olmalı' });
     try {
       const r = await pool.query(
-        `INSERT INTO users (username, full_name, role, department, location, password_hash) VALUES ($1,$2,$3,$4,$5,$6)
-         RETURNING id, username, full_name, role, department, location`,
-        [d.username, d.full_name, d.role, d.department, d.location, hashPassword(d.password)]);
+        `INSERT INTO users (username, full_name, role, title, department, location, password_hash) VALUES ($1,$2,$3,$4,$5,$6,$7)
+         RETURNING id, username, full_name, role, title, department, location`,
+        [d.username, d.full_name, d.role, d.title, d.department, d.location, hashPassword(d.password)]);
+      await ensureAgent(r.rows[0]);
       res.json(r.rows[0]);
     } catch (e) {
       if (e.code === '23505') return res.status(400).json({ error: 'Bu kullanıcı adı zaten var' });
@@ -279,10 +291,12 @@ function createAPIRoutes(pool, ctx) {
     if (uid === req.user.id && role !== 'admin') return res.status(400).json({ error: 'Kendi yönetici yetkinizi kaldıramazsınız' });
     const active = req.body.is_active !== false && req.body.is_active !== 'false';
     if (uid === req.user.id && !active) return res.status(400).json({ error: 'Kendi hesabınızı pasifleştiremezsiniz' });
+    const fullName = str(req.body.full_name, 80);
     const r = await pool.query(
-      `UPDATE users SET role=$1, department=$2, location=$3, is_active=$4 WHERE id=$5
-       RETURNING id, username, full_name, role, department, location, is_active`,
-      [role, str(req.body.department, 50) || null, str(req.body.location, 100) || null, active, uid]);
+      `UPDATE users SET role=$1, department=$2, location=$3, is_active=$4, title=$5, full_name=COALESCE(NULLIF($6,''), full_name) WHERE id=$7
+       RETURNING id, username, full_name, role, title, department, location, is_active`,
+      [role, str(req.body.department, 50) || null, str(req.body.location, 100) || null, active, str(req.body.title, 80) || null, fullName, uid]);
+    if (r.rows[0]) await ensureAgent(r.rows[0]);
     if (req.body.password && String(req.body.password).length >= 6) {
       await pool.query('UPDATE users SET password_hash = $1 WHERE id = $2', [hashPassword(String(req.body.password)), uid]);
     }

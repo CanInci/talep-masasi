@@ -133,8 +133,9 @@
     <input type="hidden" name="id">
     <div class="row two">
       <label class="field"><span>Kullanıcı adı <strong>*</strong></span><input name="username" maxlength="40" pattern="[a-z0-9._\-]{2,40}" required></label>
-      <label class="field"><span>Ad soyad / birim <strong>*</strong></span><input name="full_name" maxlength="80" required></label>
+      <label class="field"><span>Ad soyad <strong>*</strong></span><input name="full_name" maxlength="80" required></label>
     </div>
+    <label class="field"><span>Unvan</span><input name="title" maxlength="80" placeholder="Örn. Mağaza Müdürü, Depo Sorumlusu"></label>
     <div class="row two">
       <label class="field"><span>Rol</span><select name="role"><% Object.entries(ROLES).forEach(([k, v]) => { %><option value="<%= k %>"><%= v %></option><% }) %></select></label>
       <label class="field"><span>Departman</span><select name="department" id="userDept"><option value="">—</option></select></label>
@@ -313,7 +314,7 @@
     state.users = await api('/api/users');
     document.getElementById('userList').innerHTML = `<table class="tickets admin-table"><thead><tr><th>Kullanıcı</th><th>Rol</th><th>Departman</th><th>Lokasyon</th><th>Son giriş</th><th></th></tr></thead><tbody>` +
       state.users.map(u => `<tr class="${u.is_active ? '' : 'inactive'}">
-        <td data-label="Kullanıcı"><b>${esc(u.full_name)}</b><small class="muted"> @${esc(u.username)}${u.is_active ? '' : ' · pasif'}</small></td>
+        <td data-label="Kullanıcı"><b>${esc(u.full_name)}</b><small class="muted"> @${esc(u.username)}${u.title ? ' · ' + esc(u.title) : ''}${u.is_active ? '' : ' · pasif'}</small></td>
         <td data-label="Rol">${esc(ROLES[u.role] || u.role)}</td><td data-label="Departman">${esc(u.department || '—')}</td>
         <td data-label="Lokasyon">${esc(u.location || '—')}</td>
         <td data-label="Son giriş">${u.last_login ? new Date(u.last_login).toLocaleString('tr-TR') : '—'}</td>

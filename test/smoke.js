@@ -12,7 +12,7 @@ const assert=require('assert');
  await bootstrap(pool);
  const srv=createApp(pool,{secret:'s'}).listen(0); const base='http://localhost:'+srv.address().port;
  const login=async(u,p)=>{const r=await fetch(base+'/login',{method:'POST',redirect:'manual',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:`username=${u}&password=${p}`});return {cookie:(r.headers.get('set-cookie')||'').split(';')[0]};};
- const users={it:await login('it','itpw'),admin:await login('admin','itpw'),yonetici:await login('yonetici','upw'),magaza:await login('magaza','upw'),depo:await login('depo','upw')};
+ const users={it:await login('ayse.demir','itpw'),admin:await login('can.inci','itpw'),yonetici:await login('burak.sahin','upw'),magaza:await login('elif.arslan','upw'),depo:await login('murat.celik','upw')};
  let fails=0;
  const get=async(u,p,exp)=>{const r=await fetch(base+p,{headers:users[u],redirect:'manual'});const t=await r.text();const ok=Array.isArray(exp)?exp.includes(r.status):r.status===exp;if(!ok){fails++;console.log('FAIL',u,p,r.status,'expected',exp,t.slice(0,200).replace(/\s+/g,' '))}return {r,t};};
  const pages=['/','/dashboard','/kb','/kb/outlook-eposta-imzasi-ekleme','/kb/new','/search','/search?q=TM-1','/search?status=A%C3%A7%C4%B1k&priority=Acil&sla=breached','/search/export.csv?q=a','/tickets/new','/tickets/1','/tickets/1/edit','/assets','/admin'];

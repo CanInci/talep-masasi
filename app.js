@@ -60,18 +60,11 @@ function workStatus(now = new Date()) {
 // Sunum için: SHOW_DEMO_ACCOUNTS=true ise giriş ekranında örnek hesaplar gösterilir.
 // Parolalar ortam değişkenlerinden okunur, kodda/repoda yer almaz.
 function buildDemo() {
-  const out = [];
-  const itPw = process.env.IT_PASSWORD, userPw = process.env.USER_PASSWORD;
-  if (itPw) {
-    out.push({ username: 'admin', label: 'Sistem Yöneticisi', role: 'admin', password: itPw });
-    out.push({ username: 'it', label: 'IT Destek', role: 'it', password: itPw });
-  }
-  if (userPw) {
-    [['yonetici', 'Birim Yöneticisi', 'manager'], ['magaza', 'Kanyon Mağaza', 'user'], ['depo', 'Depo Birimi', 'user'],
-      ['muhasebe', 'Muhasebe Birimi', 'user'], ['ik', 'İK Birimi', 'user']]
-      .forEach(([u, l, r]) => out.push({ username: u, label: l, role: r, password: userPw }));
-  }
-  return out;
+  const { PEOPLE } = require('./lib/people');
+  const pw = { it: process.env.IT_PASSWORD, user: process.env.USER_PASSWORD };
+  return PEOPLE.filter(p => pw[p.pw]).map(p => ({
+    username: p.username, label: p.full_name, sub: p.title, role: p.role, password: pw[p.pw]
+  }));
 }
 
 function createApp(pool, opts = {}) {
@@ -126,7 +119,7 @@ function createApp(pool, opts = {}) {
     const payload = auth.unsign(auth.parseCookies(req.headers.cookie).sid, secret);
     if (payload) {
       const r = await pool.query(
-        'SELECT id, username, full_name, role, department, location, COALESCE(is_active, TRUE) AS is_active FROM users WHERE id = $1',
+        'SELECT id, username, full_name, role, title, department, location, COALESCE(is_active, TRUE) AS is_active FROM users WHERE id = $1',
         [payload.uid]);
       req.user = r.rows[0] && r.rows[0].is_active ? r.rows[0] : null;
     }
@@ -213,11 +206,14 @@ function createApp(pool, opts = {}) {
     if (isAgent(user)) return null;
     params.push(user.id);
     const me = '$' + params.length;
+    params.push(user.full_name);
+    // Kişinin kendi açtığı talepler + IT'nin onun adına açtıkları
+    const own = `(${alias}.created_by = ${me} OR ${alias}.requester = $${params.length})`;
     if (user.role === 'manager' && user.department) {
       params.push(user.department);
-      return `(${alias}.created_by = ${me} OR ${alias}.department = $${params.length})`;
+      return `(${own} OR ${alias}.department = $${params.length})`;
     }
-    return `${alias}.created_by = ${me}`;
+    return own;
   }
 
   const getTicket = async (id, user) => {
@@ -392,6 +388,7 @@ function createApp(pool, opts = {}) {
       unassigned = Number(un.rows[0].n);
     }
     res.render('index', {
+      myAssets: await myAssets(req.user.id),
       tickets: list.rows, stats, urgent: Number(urgent.rows[0].n), unassigned, f,
       CATEGORIES: cats.map(c => c.name),
       agents: agent ? await agentsList() : [], msg: MESSAGES[req.query.ok] || null,
@@ -400,9 +397,14 @@ function createApp(pool, opts = {}) {
   }));
 
   // ---- Oluştur (tüm giriş yapmış kullanıcılar) ----
-  app.get('/tickets/new', (req, res) => {
-    res.render('form', { mode: 'new', t: { priority: 'Orta', location: req.user.location || '' }, errors: {} });
-  });
+  const peopleList = async user => isAgent(user) ? (await pool.query(
+    `SELECT full_name, title, department, location FROM users WHERE COALESCE(is_active, TRUE) ORDER BY full_name`)).rows : [];
+  const myAssets = userId => pool.query(
+    `SELECT id, asset_tag, name, type, serial_number FROM assets WHERE assigned_to = $1 ORDER BY type, name`, [userId]).then(r => r.rows);
+
+  app.get('/tickets/new', wrap(async (req, res) => {
+    res.render('form', { mode: 'new', t: { priority: 'Orta', location: req.user.location || '' }, errors: {}, myAssets: await myAssets(req.user.id), people: await peopleList(req.user) });
+  }));
 
   app.post('/tickets', acceptFiles(), wrap(async (req, res) => {
     const cats = await categoryTree();
@@ -410,17 +412,28 @@ function createApp(pool, opts = {}) {
     if (req.uploadError) errors.attachments = req.uploadError;
     if (Object.keys(errors).length) {
       if (wantsJson(req)) return res.status(400).json({ errors });
-      return res.status(400).render('form', { mode: 'new', t: data, errors });
+      return res.status(400).render('form', { mode: 'new', t: data, errors, myAssets: await myAssets(req.user.id), people: await peopleList(req.user) });
     }
+    // IT başkası adına açıyorsa departman/lokasyon o kişiden alınır
+    const onBehalf = isAgent(req.user) && data.requester !== req.user.full_name
+      ? (await pool.query('SELECT id, department, location FROM users WHERE full_name = $1 LIMIT 1', [data.requester])).rows[0] : null;
     const r = await pool.query(
       `INSERT INTO tickets (title, category, category_id, subcategory_id, priority, description, requester,
          created_by, department, location, custom_fields)
        VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) RETURNING *`,
       [data.title, data.category, data.category_id, data.subcategory_id, data.priority, data.description, data.requester,
-        req.user.id, req.user.department || null, data.location || null,
+        req.user.id, (onBehalf && onBehalf.department) || req.user.department || null, data.location || (onBehalf && onBehalf.location) || null,
         Object.keys(data.custom_fields).length ? JSON.stringify(data.custom_fields) : null]);
     const t = r.rows[0];
     const files = await saveFiles(pool, req.files, { ticketId: t.id, userId: req.user.id });
+    // Kullanıcının zimmetindeki ilgili cihaz talebe bağlanır
+    if (/^\d+$/.test(req.body.asset_id || '')) {
+      const a = await pool.query('SELECT id, asset_tag FROM assets WHERE id = $1 AND (assigned_to = $2 OR $3)', [req.body.asset_id, req.user.id, isAgent(req.user)]);
+      if (a.rows[0]) {
+        await pool.query('INSERT INTO asset_tickets (asset_id, ticket_id) VALUES ($1,$2)', [a.rows[0].id, t.id]);
+        log(req, t.id, 'Cihaz bağlandı', null, a.rows[0].asset_tag);
+      }
+    }
     await sla.setSLATargets(pool, t.id);
     log(req, t.id, 'Talep oluşturuldu', null, `${data.priority} · ${data.category}`);
     if (files.length) log(req, t.id, 'Dosya eklendi', null, files.map(f => f.original_name).join(', '));
@@ -446,10 +459,13 @@ function createApp(pool, opts = {}) {
     // Talep sahibinin zimmetli cihazları + talebe bağlı varlıklar (yalnızca IT görür)
     let ownerAssets = [], linkedAssets = [];
     if (agent || req.user.role === 'manager') {
-      if (t.created_by) {
+      // Talep sahibi: adıyla eşleşen kullanıcı (IT başkası adına açtıysa), yoksa talebi açan
+      const owner = (await pool.query('SELECT id FROM users WHERE full_name = $1 LIMIT 1', [t.requester])).rows[0];
+      const ownerId = owner ? owner.id : t.created_by;
+      if (ownerId) {
         ownerAssets = (await pool.query(
           `SELECT id, asset_tag, name, type, brand, model, serial_number, status, warranty_expiry
-           FROM assets WHERE assigned_to = $1 ORDER BY type, name`, [t.created_by])).rows;
+           FROM assets WHERE assigned_to = $1 ORDER BY type, name`, [ownerId])).rows;
       }
       linkedAssets = (await pool.query(
         `SELECT a.id, a.asset_tag, a.name, a.type, a.serial_number FROM asset_tickets at
@@ -497,7 +513,7 @@ function createApp(pool, opts = {}) {
   app.get('/tickets/:id/edit', requireIT, wrap(async (req, res, next) => {
     const t = await getTicket(req.params.id, req.user);
     if (!t) return next();
-    res.render('form', { mode: 'edit', t, errors: {} });
+    res.render('form', { mode: 'edit', t, errors: {}, myAssets: [], people: await peopleList(req.user) });
   }));
 
   app.post('/tickets/:id', requireIT, acceptFiles(), wrap(async (req, res, next) => {
@@ -508,7 +524,7 @@ function createApp(pool, opts = {}) {
     if (req.uploadError) errors.attachments = req.uploadError;
     if (Object.keys(errors).length) {
       if (wantsJson(req)) return res.status(400).json({ errors });
-      return res.status(400).render('form', { mode: 'edit', t: { ...old, ...data }, errors });
+      return res.status(400).render('form', { mode: 'edit', t: { ...old, ...data }, errors, myAssets: [], people: await peopleList(req.user) });
     }
     await pool.query(
       `UPDATE tickets SET title=$1, category=$2, category_id=$3, subcategory_id=$4, priority=$5, description=$6,

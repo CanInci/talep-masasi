@@ -11,7 +11,7 @@
 <% } else { %>
 <section class="welcome">
   <div>
-    <h1>Merhaba, <%= user.full_name %></h1>
+    <h1>Merhaba, <%= user.full_name.split(' ')[0] %></h1>
     <p>Bir sorun mu yaşıyorsunuz? Talebinizi oluşturun, IT ekibi sizinle ilgilensin. Aşağıdan taleplerinizin durumunu izleyebilirsiniz.</p>
   </div>
   <a class="btn light" href="/tickets/new"><svg class="ic" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>Destek talebi oluştur</a>
@@ -19,6 +19,17 @@
 <% } %>
 
 <% if (msg) { %><div class="flash" role="status"><%= msg %></div><% } %>
+
+<% if (!isIT && myAssets.length) { %>
+<section class="card my-assets">
+  <h2>Zimmetimdeki cihazlar</h2>
+  <div class="my-assets-grid">
+    <% myAssets.forEach(a => { %>
+      <div class="my-asset"><b><%= a.name %></b><small><%= a.type %> · <span class="mono"><%= a.asset_tag %></span><%= a.serial_number ? ' · SN ' + a.serial_number : '' %></small></div>
+    <% }) %>
+  </div>
+</section>
+<% } %>
 
 <section class="stats <%= isIT ? 'six' : 'five' %>" aria-label="Özet">
   <a class="stat s-acik" href="/?status=<%= encodeURIComponent('Açık') %>">

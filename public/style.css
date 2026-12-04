@@ -626,3 +626,10 @@ input, select, textarea { border-radius: 12px; }
   .main { padding-top: 1.2rem; }
   .wrap { padding-left: 1rem; padding-right: 1rem; }
 }
+
+/* Zimmetimdeki cihazlar */
+.my-assets { margin-bottom: 1.3rem; }
+.my-assets-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: .7rem; }
+.my-asset { background: var(--subtle-bg); border-radius: var(--radius-sm); padding: .7rem .9rem; }
+.my-asset b { display: block; }
+.my-asset small { color: var(--muted); font-size: .78rem; }
