@@ -21,7 +21,7 @@
   <div id="kbSuggestions" class="kb-suggestions" style="display: none;">
     <div class="kb-header">
       <span class="icon">💡</span>
-      <strong>Benzer konularda yardımcı olabilecek makaleler:</strong>
+      <strong>Bu dokümanlar sorununuzu çözebilir:</strong>
     </div>
     <div id="kbList"></div>
   </div>
@@ -284,7 +284,7 @@
     } catch (err) { console.error('Özel alanlar yüklenemedi:', err); }
   }
 
-  // ---- Başlık yazılırken bilgi bankasından çözüm öner ----
+  // ---- Başlık yazılırken dokümanlardan çözüm öner ----
   let kbTimeout;
   document.getElementById('ticketTitle').addEventListener('input', function () {
     clearTimeout(kbTimeout);

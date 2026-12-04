@@ -1,4 +1,4 @@
-<%- include('partials/header', { title: 'Bilgi Bankası', nav: 'kb' }) %>
+<%- include('partials/header', { title: 'Dokümanlar', nav: 'kb' }) %>
 
 <%
   const helpPct = a => (a.helpful_count + a.not_helpful_count) > 0
@@ -15,16 +15,16 @@
 
 <div class="page-head">
   <div>
-    <h1>Bilgi Bankası</h1>
-    <p class="sub">Talep açmadan önce çözümü burada arayın: e-posta imzası, POS bağlantısı, yazıcı, VPN ve daha fazlası.</p>
+    <h1>Dokümanlar</h1>
+    <p class="sub">Talep açmadan önce çözümü dokümanlarda arayın: e-posta imzası, POS bağlantısı, yazıcı, VPN ve daha fazlası.</p>
   </div>
-  <% if (isIT) { %><a class="btn primary" href="/kb/new">+ Yeni makale</a><% } %>
+  <% if (isIT) { %><a class="btn primary" href="/kb/new">+ Yeni doküman</a><% } %>
 </div>
 
 <% if (msg) { %><div class="flash" role="status"><%= msg %></div><% } %>
 
 <form class="kb-search" method="get" action="/kb">
-  <input type="search" name="q" value="<%= q %>" placeholder="Sorununuzu yazın (örn. yazıcı, imza, POS, VPN)" aria-label="Makale ara" autofocus>
+  <input type="search" name="q" value="<%= q %>" placeholder="Sorununuzu yazın (örn. yazıcı, imza, POS, VPN)" aria-label="Doküman ara" autofocus>
   <button class="btn primary" type="submit">Ara</button>
 </form>
 
@@ -36,7 +36,7 @@
   <% } else { %>
     <div class="kb-list"><%- results.map(item).join('') %></div>
   <% } %>
-  <p><a class="btn ghost" href="/kb">Tüm makaleler</a></p>
+  <p><a class="btn ghost" href="/kb">Tüm dokümanlar</a></p>
 </section>
 <% } %>
 
@@ -46,7 +46,7 @@
   <div class="kb-cats">
     <% cats.forEach(c => { %>
       <a class="kb-cat <%= category === c.id ? 'on' : '' %>" href="/kb?category=<%= c.id %>">
-        <span class="kb-cat-ic"><%= c.icon || '📁' %></span><b><%= c.name %></b><small><%= c.n %> makale</small>
+        <span class="kb-cat-ic"><%= c.icon || '📁' %></span><b><%= c.name %></b><small><%= c.n %> doküman</small>
       </a>
     <% }) %>
   </div>
@@ -55,15 +55,15 @@
 
 <div class="kb-cols">
   <section class="card"><h2>⭐ En çok okunanlar</h2>
-    <% if (popular.length) { %><div class="kb-list"><%- popular.map(item).join('') %></div><% } else { %><p class="muted">Henüz makale yok.</p><% } %>
+    <% if (popular.length) { %><div class="kb-list"><%- popular.map(item).join('') %></div><% } else { %><p class="muted">Henüz doküman yok.</p><% } %>
   </section>
   <section class="card"><h2>👍 En faydalılar</h2>
-    <% if (helpful.length) { %><div class="kb-list"><%- helpful.map(item).join('') %></div><% } else { %><p class="muted">Henüz makale yok.</p><% } %>
+    <% if (helpful.length) { %><div class="kb-list"><%- helpful.map(item).join('') %></div><% } else { %><p class="muted">Henüz doküman yok.</p><% } %>
   </section>
 </div>
 
 <section class="card"><h2>🆕 Son güncellenenler</h2>
-  <% if (recent.length) { %><div class="kb-list"><%- recent.map(item).join('') %></div><% } else { %><p class="muted">Henüz makale yok.</p><% } %>
+  <% if (recent.length) { %><div class="kb-list"><%- recent.map(item).join('') %></div><% } else { %><p class="muted">Henüz doküman yok.</p><% } %>
 </section>
 
 <% if (isIT) { %>
@@ -72,7 +72,7 @@
   <% } %>
   <% if (stats) { const votes = Number(stats.total_helpful || 0) + Number(stats.total_not_helpful || 0); %>
   <section class="kpis kb-stats">
-    <div class="kpi"><span>Toplam makale</span><b><%= stats.total_articles %></b></div>
+    <div class="kpi"><span>Toplam doküman</span><b><%= stats.total_articles %></b></div>
     <div class="kpi"><span>Yayında</span><b><%= stats.published_articles %></b></div>
     <div class="kpi"><span>Toplam görüntülenme</span><b><%= stats.total_views || 0 %></b></div>
     <div class="kpi"><span>Faydalı bulunma</span><b>%<%= votes ? Math.round(Number(stats.total_helpful) / votes * 100) : 0 %></b></div>

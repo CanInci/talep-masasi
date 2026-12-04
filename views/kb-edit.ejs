@@ -1,6 +1,6 @@
-<%- include('partials/header', { title: a.id ? 'Makaleyi düzenle' : 'Yeni makale', nav: 'kb' }) %>
-<p class="crumb"><a href="/kb">Bilgi Bankası</a> / <%= a.id ? 'Düzenle' : 'Yeni makale' %></p>
-<div class="page-head"><h1><%= a.id ? 'Makaleyi düzenle' : 'Yeni makale' %></h1></div>
+<%- include('partials/header', { title: a.id ? 'Dokümanı düzenle' : 'Yeni doküman', nav: 'kb' }) %>
+<p class="crumb"><a href="/kb">Dokümanlar</a> / <%= a.id ? 'Düzenle' : 'Yeni doküman' %></p>
+<div class="page-head"><h1><%= a.id ? 'Dokümanı düzenle' : 'Yeni doküman' %></h1></div>
 
 <% if (Object.keys(errors).length) { %><div class="flash error" role="alert">Formda düzeltilmesi gereken alanlar var.</div><% } %>
 

@@ -1,5 +1,5 @@
 <%- include('partials/header', { title: a.title, nav: 'kb' }) %>
-<p class="crumb"><a href="/kb">Bilgi Bankası</a><% if (a.category_name) { %> / <a href="/kb?category=<%= a.category_id %>"><%= a.category_name %></a><% } %></p>
+<p class="crumb"><a href="/kb">Dokümanlar</a><% if (a.category_name) { %> / <a href="/kb?category=<%= a.category_id %>"><%= a.category_name %></a><% } %></p>
 
 <% if (msg && !voted) { %><div class="flash" role="status"><%= msg %></div><% } %>
 
@@ -14,7 +14,7 @@
   <% if (isIT) { %>
   <div class="head-actions">
     <a class="btn" href="/kb/<%= encodeURIComponent(a.slug) %>/edit">Düzenle</a>
-    <form method="post" action="/kb/<%= encodeURIComponent(a.slug) %>/delete" data-confirm="Makale silinsin mi?"><button class="btn danger">Sil</button></form>
+    <form method="post" action="/kb/<%= encodeURIComponent(a.slug) %>/delete" data-confirm="Doküman silinsin mi?"><button class="btn danger">Sil</button></form>
   </div>
   <% } %>
 </div>
@@ -23,7 +23,7 @@
   <article class="card kb-body"><%- html %></article>
   <aside>
     <div class="card">
-      <h2>Bu makale işinize yaradı mı?</h2>
+      <h2>Bu doküman işinize yaradı mı?</h2>
       <% if (voted) { %>
         <p class="muted">Geri bildiriminiz için teşekkürler.</p>
       <% } else { %>
@@ -39,7 +39,7 @@
     <div class="card"><h2>Etiketler</h2><p class="kb-tags"><% a.tags.forEach(t => { %><a href="/kb?q=<%= encodeURIComponent(t) %>">#<%= t %></a> <% }) %></p></div>
     <% } %>
     <% if (related.length) { %>
-    <div class="card"><h2>İlgili makaleler</h2>
+    <div class="card"><h2>İlgili dokümanlar</h2>
       <ul class="kb-related"><% related.forEach(r => { %><li><a href="/kb/<%= encodeURIComponent(r.slug) %>"><%= r.title %></a></li><% }) %></ul>
     </div>
     <% } %>

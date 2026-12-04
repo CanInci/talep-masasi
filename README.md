@@ -27,7 +27,7 @@ Gelişmiş özelliklerle donatılmış, enterprise seviye IT destek ve operasyon
 - ✅ **Shortcut Desteği**: Hızlı erişim için kısayollar
 - ✅ **Kullanım İstatistikleri**: En çok kullanılan şablonlar
 
-### 5. Bilgi Bankası (KB)
+### 5. Dokümanlar (Bilgi Bankası)
 - ✅ **Self-Servis Portal**: Kullanıcılar kendi çözümlerini bulabilir
 - ✅ **Makale Yönetimi**: Yayınlama, taslak, kategorizasyon
 - ✅ **Arama Motoru**: Türkçe full-text search
@@ -237,7 +237,7 @@ PUT    /api/canned-responses/:id      // Güncelle
 DELETE /api/canned-responses/:id      // Sil
 ```
 
-### Bilgi Bankası
+### Dokümanlar
 ```javascript
 GET  /api/kb/articles                 // Makaleleri listele
 GET  /api/kb/articles/search?q=       // Makale ara

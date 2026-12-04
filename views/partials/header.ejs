@@ -3,68 +3,51 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#046eda">
   <title><%= typeof title !== 'undefined' ? title + ' · ' : '' %>Troy · Talep Masası</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="/style.css">
   <% if (logoFile) { %><link rel="icon" href="/<%= logoFile %>"><% } %>
+  <script>try { document.documentElement.setAttribute('data-theme', localStorage.getItem('theme') || 'light'); } catch (e) {}</script>
 </head>
 <body>
-<div class="shell">
-  <aside class="side">
-    <a class="brand" href="/" aria-label="Troy Talep Masası ana sayfa">
-      <span class="logo-box">
-        <% if (logoFile) { %><img src="/<%= logoFile %>" alt="Troy"><% } else { %><span class="wordmark">TROY</span><% } %>
-      </span>
-      <span class="brand-name">Talep Masası<small>IT ve Operasyon Destek Sistemi</small></span>
-    </a>
-    <nav>
-      <a href="/" class="<%= (typeof nav !== 'undefined' && nav === 'list') ? 'on' : '' %>">
-        <svg class="ic" viewBox="0 0 24 24"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg><%= isIT ? 'Tüm talepler' : (isManager ? 'Departman talepleri' : 'Taleplerim') %></a>
-      <% if (isStaff) { %>
-      <a href="/dashboard" class="<%= (typeof nav !== 'undefined' && nav === 'dash') ? 'on' : '' %>">
-        <svg class="ic" viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>Panel</a>
-      <% } %>
-      <a href="/tickets/new" class="<%= (typeof nav !== 'undefined' && nav === 'new') ? 'on' : '' %>">
-        <svg class="ic" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/></svg>Yeni talep</a>
-      <a href="/kb" class="<%= (typeof nav !== 'undefined' && nav === 'kb') ? 'on' : '' %>">
-        <svg class="ic" viewBox="0 0 24 24"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20M4 19.5A2.5 2.5 0 0 0 6.5 22H20M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>Bilgi Bankası</a>
-      <a href="/search" class="<%= (typeof nav !== 'undefined' && nav === 'search') ? 'on' : '' %>">
-        <svg class="ic" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg>Gelişmiş Arama</a>
-      <% if (isIT) { %>
-      <a href="/assets" class="<%= (typeof nav !== 'undefined' && nav === 'assets') ? 'on' : '' %>">
-        <svg class="ic" viewBox="0 0 24 24"><rect x="2" y="7" width="20" height="14" rx="2"/><path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"/></svg>Varlıklar</a>
-      <% } %>
-      <% if (isAdmin) { %>
-      <a href="/admin" class="<%= (typeof nav !== 'undefined' && nav === 'admin') ? 'on' : '' %>">
-        <svg class="ic" viewBox="0 0 24 24"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg>Admin</a>
-      <% } %>
+<% const nv = typeof nav !== 'undefined' ? nav : ''; const wh = workStatus(); %>
+<div class="promo-bar" data-hours>
+  <div class="wrap">
+    <span class="hours <%= wh.open ? 'on' : 'off' %>">IT Destek çalışma saatleri <b>09.00 – 18.00</b>
+      <em data-hours-state><i class="dot"></i><span><%= wh.label %></span></em></span>
+    <span class="promo-links">
+      <a href="/kb">Dokümanlar</a>
+      <a href="/tickets/new">Destek talebi oluştur</a>
+    </span>
+  </div>
+</div>
+
+<header class="site-head">
+  <div class="wrap head-row">
+    <a class="logo" href="/" aria-label="Troy Talep Masası ana sayfa"><%- include('logo') %><span class="logo-sub">Talep Masası</span></a>
+
+    <button type="button" class="nav-toggle" id="nav-toggle" aria-label="Menü" aria-expanded="false" aria-controls="site-nav">
+      <svg class="ic" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+    </button>
+
+    <nav class="site-nav" id="site-nav">
+      <a href="/" class="<%= nv === 'list' ? 'on' : '' %>"><%= isIT ? 'Tüm talepler' : (isManager ? 'Departman talepleri' : 'Taleplerim') %></a>
+      <% if (isStaff) { %><a href="/dashboard" class="<%= nv === 'dash' ? 'on' : '' %>">Panel</a><% } %>
+      <a href="/tickets/new" class="<%= nv === 'new' ? 'on' : '' %>">Yeni talep</a>
+      <a href="/kb" class="<%= nv === 'kb' ? 'on' : '' %>">Dokümanlar</a>
+      <a href="/search" class="<%= nv === 'search' ? 'on' : '' %>">Arama</a>
+      <% if (isIT) { %><a href="/assets" class="<%= nv === 'assets' ? 'on' : '' %>">Varlıklar</a><% } %>
+      <% if (isAdmin) { %><a href="/admin" class="<%= nv === 'admin' ? 'on' : '' %>">Yönetim</a><% } %>
     </nav>
-    <% if (user) { %>
-    <div class="userbox">
-      <i class="av"><%= initials(user.full_name) %></i>
-      <span class="u-name"><%= user.full_name %><small><%= ROLES[user.role] || 'Kullanıcı' %><%= user.location && !isIT ? ' · ' + user.location : '' %></small></span>
-      <form method="post" action="/logout"><button class="logout" type="submit" title="Çıkış yap" aria-label="Çıkış yap"><svg class="ic" viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/></svg></button></form>
-    </div>
-    <% } %>
-    <p class="side-foot">© 2026 Troy</p>
-  </aside>
-  <main class="main">
-    <% const wh = workStatus(); %>
-    <div class="topbar">
-      <div class="hours <%= wh.open ? 'on' : 'off' %>" data-hours>
-        <svg class="ic" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
-        <span>Çalışma saatleri <b>09.00 – 18.00</b></span>
-        <em data-hours-state><i class="dot"></i><span><%= wh.label %></span></em>
-      </div>
-      <button type="button" id="theme-toggle" class="theme-toggle" aria-label="Temayı değiştir" title="Karanlık/Aydınlık tema">
+
+    <div class="head-tools">
+      <button type="button" id="theme-toggle" class="icon-btn theme-toggle" aria-label="Temayı değiştir" title="Karanlık/Aydınlık tema">
         <svg class="ic ic-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
         <svg class="ic ic-moon" viewBox="0 0 24 24"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
       </button>
       <% if (user) { %>
       <div class="bell-wrap">
-        <button type="button" id="bell" class="bell" aria-label="Bildirimler" aria-haspopup="true">
+        <button type="button" id="bell" class="icon-btn bell" aria-label="Bildirimler" aria-haspopup="true">
           <svg class="ic" viewBox="0 0 24 24"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9M13.7 21a2 2 0 0 1-3.4 0"/></svg>
           <span id="bell-count" class="badge" <%= unread ? '' : 'hidden' %>><%= unread > 9 ? '9+' : unread %></span>
         </button>
@@ -73,26 +56,30 @@
           <div id="bell-list" class="bp-list"><p class="bp-empty">Yükleniyor…</p></div>
         </div>
       </div>
+      <div class="user-chip" title="<%= user.full_name %> · <%= ROLES[user.role] || '' %>">
+        <i class="av"><%= initials(user.full_name) %></i>
+        <span class="u-name"><%= user.full_name %><small><%= ROLES[user.role] || 'Kullanıcı' %><%= user.location && !isIT ? ' · ' + user.location : '' %></small></span>
+        <form method="post" action="/logout"><button class="icon-btn logout" type="submit" title="Çıkış yap" aria-label="Çıkış yap"><svg class="ic" viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/></svg></button></form>
+      </div>
       <% } %>
     </div>
+  </div>
+</header>
+
+<main class="main wrap">
 
 <script>
-// Theme toggle functionality
-(function() {
-  const themeToggle = document.getElementById('theme-toggle');
-  const html = document.documentElement;
-
-  // Load saved theme or default to light
-  const savedTheme = localStorage.getItem('theme') || 'light';
-  html.setAttribute('data-theme', savedTheme);
-
-  if (themeToggle) {
-    themeToggle.addEventListener('click', () => {
-      const currentTheme = html.getAttribute('data-theme');
-      const newTheme = currentTheme === 'dark' ? 'light' : 'dark';
-      html.setAttribute('data-theme', newTheme);
-      localStorage.setItem('theme', newTheme);
-    });
-  }
+(function () {
+  var html = document.documentElement, t = document.getElementById('theme-toggle');
+  if (t) t.addEventListener('click', function () {
+    var next = html.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
+    html.setAttribute('data-theme', next);
+    try { localStorage.setItem('theme', next); } catch (e) {}
+  });
+  var nt = document.getElementById('nav-toggle'), nav = document.getElementById('site-nav');
+  if (nt) nt.addEventListener('click', function () {
+    var open = nav.classList.toggle('open');
+    nt.setAttribute('aria-expanded', open ? 'true' : 'false');
+  });
 })();
 </script>

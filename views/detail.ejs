@@ -229,7 +229,7 @@
 
     <% if (related.length) { %>
     <div class="card">
-      <h2>İlgili rehberler</h2>
+      <h2>İlgili dokümanlar</h2>
       <ul class="kb-related"><% related.forEach(a => { %><li><a href="/kb/<%= encodeURIComponent(a.slug) %>" target="_blank"><%= a.title %></a></li><% }) %></ul>
     </div>
     <% } %>

@@ -33,8 +33,8 @@ const MESSAGES = {
   deleted: 'Talep silindi.',
   bulk: 'Seçili talepler güncellendi.',
   saved: 'Arama kaydedildi.',
-  kbsaved: 'Makale kaydedildi.',
-  kbdeleted: 'Makale silindi.',
+  kbsaved: 'Doküman kaydedildi.',
+  kbdeleted: 'Doküman silindi.',
   voted: 'Geri bildiriminiz için teşekkürler.',
   linked: 'Varlık talebe bağlandı.'
 };
@@ -100,7 +100,8 @@ function createApp(pool, opts = {}) {
   app.locals.fmtDate = d => d ? new Date(d).toLocaleString('tr-TR', {
     day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Istanbul'
   }) : '—';
-  const logo = ['logo.svg', 'logo.png', 'logo.webp', 'logo.jpg', 'logo.jpeg']
+  // Troy logosu: public/troy-logo.svg|png|webp (yoksa yazı logosu gösterilir)
+  const logo = ['troy-logo.svg', 'troy-logo.png', 'troy-logo.webp']
     .find(f => fs.existsSync(path.join(__dirname, 'public', f)));
   app.locals.logoFile = logo || null;
   app.locals.initials = n => String(n || '').split(/\s+/).filter(Boolean).slice(0, 2)
@@ -764,7 +765,7 @@ function createApp(pool, opts = {}) {
     res.json(r.rows);
   }));
 
-  // ---- Bilgi Bankası (self-servis) ----
+  // ---- Dokümanlar (self-servis) ----
   require('./routes/kb')(app, { pool, wrap, requireIT, isAgent, kb, markdown, clean, categoryTree, MESSAGES });
 
   // ---- Gelişmiş arama + toplu işlemler ----

@@ -20,7 +20,7 @@ document.querySelectorAll('.demo-acc').forEach(function (b) {
 
 // ---- Çalışma saati göstergesi (dakikada bir yenilenir) ----
 (function () {
-  var box = document.querySelector('[data-hours]');
+  var box = document.querySelector('[data-hours] .hours') || document.querySelector('[data-hours]');
   if (!box) return;
   function update() {
     var parts = new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Istanbul', weekday: 'short', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(new Date());

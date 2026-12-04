@@ -4,17 +4,13 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Giriş · Troy · Talep Masası</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+  <meta name="theme-color" content="#046eda">
   <link rel="stylesheet" href="/style.css">
   <% if (logoFile) { %><link rel="icon" href="/<%= logoFile %>"><% } %>
 </head>
 <body class="login-page">
   <main class="login-card">
-    <div class="logo-box">
-      <% if (logoFile) { %><img src="/<%= logoFile %>" alt="Troy"><% } else { %><span class="wordmark">TROY</span><% } %>
-    </div>
+    <div class="login-logo"><%- include('partials/logo') %></div>
     <h1>Talep Masası</h1>
     <p class="sub">Devam etmek için hesabınızla giriş yapın.</p>
 

@@ -1,4 +1,4 @@
-// Self-servis Bilgi Bankası sayfaları (sunucu tarafında çizilir)
+// Self-servis Dokümanlar sayfaları (sunucu tarafında çizilir)
 module.exports = function kbRoutes(app, ctx) {
   const { pool, wrap, requireIT, isAgent, kb, markdown, clean, categoryTree, MESSAGES } = ctx;
 
