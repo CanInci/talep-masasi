@@ -1,4 +1,4 @@
-# Talep Masası - Kurumsal IT Destek ve İş Takip Sistemi
+# Ticket Sistemi - Kurumsal IT Destek ve İş Takip Sistemi
 
 Gelişmiş özelliklerle donatılmış, enterprise seviye IT destek ve operasyon yönetim sistemi.
 
@@ -119,7 +119,7 @@ Gelişmiş özelliklerle donatılmış, enterprise seviye IT destek ve operasyon
 1. **Projeyi klonlayın**
 ```bash
 git clone <repo-url>
-cd talep-masasi
+cd ticket-sistemi
 ```
 
 2. **Bağımlılıkları yükleyin**
@@ -175,7 +175,7 @@ Sunum ve test için hazır hesaplar:
 ## 🏗️ Proje Yapısı
 
 ```
-talep-masasi/
+ticket-sistemi/
 ├── app.js                  # Ana uygulama (route tanımları)
 ├── server.js               # HTTP sunucu
 ├── auth.js                 # Kimlik doğrulama
@@ -391,7 +391,7 @@ Sorularınız için issue açabilir veya pull request gönderebilirsiniz.
 
 **Yeni ortam değişkenleri (opsiyonel)**
 
-- `APP_URL`: Teams/Slack bildirimlerindeki "Talebi görüntüle" bağlantısı için (örn. `https://troy-talep-masasi.onrender.com`)
+- `APP_URL`: Teams/Slack bildirimlerindeki "Talebi görüntüle" bağlantısı için (örn. `https://troy-ticket-sistemi.onrender.com`)
 - `LOAD_SAMPLE_DATA=false`: örnek KB makaleleri, hazır yanıtlar ve varlıklar yüklenmesin
 - `SHOW_DEMO_ACCOUNTS=true` veya `RESET_DEMO_PASSWORDS=true`: açılışta örnek hesapların parolası `IT_PASSWORD` / `USER_PASSWORD` ile eşitlenir
 - Tek bir hesabın parolası: `npm run reset-password -- admin YeniParola123`

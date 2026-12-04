@@ -1,5 +1,5 @@
 -- Örnek Hazır Yanıt Şablonları (Canned Responses)
--- Troy Talep Masası için sık kullanılan IT çözümleri
+-- Troy Ticket Sistemi için sık kullanılan IT çözümleri
 
 -- NOT: Bu script'i çalıştırmadan önce en az bir IT kullanıcısı (created_by için) olmalı
 

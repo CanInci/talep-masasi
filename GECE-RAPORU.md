@@ -1,4 +1,4 @@
-# 🌙 Gece Çalışması Raporu - Troy Talep Masası
+# 🌙 Gece Çalışması Raporu - Troy Ticket Sistemi
 
 **Tarih:** 2026-12-04 (Gece)
 **Durum:** Devam Ediyor

@@ -16,7 +16,7 @@
 
 ### Adım 2: Yeni Proje Oluştur
 1. **Create a project** butonuna tıkla
-2. Proje adı: `troy-talep-masasi`
+2. Proje adı: `troy-ticket-sistemi`
 3. Region: `AWS / US East (Ohio)` (en yakın)
 4. PostgreSQL version: **15** (varsayılan)
 5. **Create Project** butonuna tıkla
@@ -46,13 +46,13 @@ postgresql://troy_owner:AbCd1234@ep-cool-forest-123456.us-east-2.aws.neon.tech/t
 ### Adım 2: Web Service Oluştur
 1. **Dashboard** → **New +** → **Web Service**
 2. **Connect a repository** bölümünde:
-   - `CanInci/talep-masasi` reposunu bul ve seç
+   - `CanInci/ticket-sistemi` reposunu bul ve seç
    - **Connect** butonuna tıkla
 
 ### Adım 3: Ayarları Yap
 
 ```yaml
-Name: troy-talep-masasi
+Name: troy-ticket-sistemi
 Region: Oregon (US West) veya Frankfurt (Europe)
 Branch: main
 Root Directory: (boş bırak)
@@ -70,7 +70,7 @@ Start Command: npm start
 | Key | Value |
 |-----|-------|
 | `DATABASE_URL` | Neon'dan kopyaladığın connection string |
-| `SESSION_SECRET` | `troy-talep-masasi-production-secret-$(openssl rand -hex 32)` |
+| `SESSION_SECRET` | `troy-ticket-sistemi-production-secret-$(openssl rand -hex 32)` |
 | `PORT` | `3000` |
 | `NODE_ENV` | `production` |
 | `SHOW_DEMO_ACCOUNTS` | `true` |
@@ -113,7 +113,7 @@ DATABASE_URL="postgresql://..." node scripts/init-extended.js
 1. Render dashboard'da service'ine git
 2. Üstte **URL** göreceksin:
    ```
-   https://troy-talep-masasi.onrender.com
+   https://troy-ticket-sistemi.onrender.com
    ```
 
 ### Giriş Yap

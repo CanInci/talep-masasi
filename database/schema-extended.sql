@@ -1,4 +1,4 @@
--- Talep Masası - Genişletilmiş Veritabanı Şeması
+-- Ticket Sistemi - Genişletilmiş Veritabanı Şeması
 -- Tüm enterprise özellikler için gerekli tablolar
 
 -- ============================================

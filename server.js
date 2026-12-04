@@ -15,7 +15,7 @@ const { createApp } = require('./app');
     console.warn('⚠️  UYARI: SESSION_SECRET tanımlı değil; yeniden başlatmada oturumlar kapanır.');
   }
 
-  console.log('🚀 Talep Masası başlatılıyor...\n');
+  console.log('🚀 Ticket Sistemi başlatılıyor...\n');
 
   const pool = createPool();
 
@@ -32,7 +32,7 @@ const { createApp } = require('./app');
   const app = createApp(pool);
 
   app.listen(port, () => {
-    console.log('\n✅ Talep Masası hazır!');
+    console.log('\n✅ Ticket Sistemi hazır!');
     console.log(`\n🌐 Uygulama çalışıyor: http://localhost:${port}\n`);
   });
 })().catch(err => {

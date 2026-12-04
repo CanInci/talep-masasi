@@ -1,5 +1,5 @@
 -- Örnek Bilgi Bankası Makaleleri
--- Troy Talep Masası için hazır KB içerikleri
+-- Troy Ticket Sistemi için hazır KB içerikleri
 
 -- NOT: Bu script'i çalıştırmadan önce kategoriler ve en az bir IT kullanıcısı (author_id için) olmalı
 

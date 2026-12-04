@@ -1,4 +1,4 @@
--- Talep Masası veritabanı şeması (PostgreSQL)
+-- Ticket Sistemi veritabanı şeması (PostgreSQL)
 -- Uygulama bu tabloları ilk açılışta otomatik oluşturur (db.js); bu dosya inceleme ve elle kurulum içindir.
 
 CREATE TABLE IF NOT EXISTS agents (

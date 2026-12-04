@@ -1,5 +1,5 @@
 {
-  "name": "talep-masasi",
+  "name": "ticket-sistemi",
   "version": "2.0.0",
   "description": "Kurumsal IT / Operasyon ekipleri için gelişmiş ticket yönetim sistemi — BİLP2135 Web II dönem projesi",
   "main": "server.js",

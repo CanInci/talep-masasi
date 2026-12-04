@@ -1,4 +1,4 @@
-# ☀️ Sabah Özeti - Troy Talep Masası
+# ☀️ Sabah Özeti - Troy Ticket Sistemi
 
 **Tarih:** 2026-12-04 Gece → Sabah  
 **Durum:** 95% Tamamlandı ✨
