@@ -1,75 +1,100 @@
-// Middleware for file upload handling
 const multer = require('multer');
 const path = require('path');
+const fs = require('fs');
 const crypto = require('crypto');
 
-const UPLOAD_DIR = process.env.UPLOAD_DIR || path.join(__dirname, '..', 'uploads');
-const MAX_FILE_SIZE = Number(process.env.MAX_FILE_SIZE) || 10 * 1024 * 1024; // 10 MB
+// Uploads klasörünü oluştur
+const uploadsDir = path.join(__dirname, '..', 'uploads');
+if (!fs.existsSync(uploadsDir)) {
+  fs.mkdirSync(uploadsDir, { recursive: true });
+}
 
-// Multer storage configuration
+// Dosya depolama ayarları
 const storage = multer.diskStorage({
   destination: function (req, file, cb) {
-    cb(null, UPLOAD_DIR);
+    cb(null, uploadsDir);
   },
   filename: function (req, file, cb) {
+    // Güvenli dosya adı: timestamp + random + orijinal uzantı
     const ext = path.extname(file.originalname);
+    const randomName = crypto.randomBytes(16).toString('hex');
     const timestamp = Date.now();
-    const random = crypto.randomBytes(8).toString('hex');
-    cb(null, `${timestamp}-${random}${ext}`);
+    cb(null, `${timestamp}-${randomName}${ext}`);
   }
 });
 
-// File filter
+// Dosya filtresi (güvenlik)
 const fileFilter = (req, file, cb) => {
+  // İzin verilen dosya tipleri
   const allowedMimes = [
-    'image/jpeg', 'image/png', 'image/gif', 'image/webp',
+    'image/jpeg',
+    'image/jpg',
+    'image/png',
+    'image/gif',
+    'image/webp',
     'application/pdf',
-    'application/vnd.ms-excel',
-    'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
     'application/msword',
-    'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-    'text/plain', 'text/csv',
-    'application/zip', 'application/x-zip-compressed'
+    'application/vnd.openxmlformats-officedocument.wordprocessingml.document', // .docx
+    'application/vnd.ms-excel',
+    'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', // .xlsx
+    'text/csv',
+    'text/plain',
+    'application/zip',
+    'application/x-rar-compressed'
   ];
+
+  // Tehlikeli uzantıları engelle
+  const dangerousExts = ['.exe', '.bat', '.cmd', '.sh', '.ps1', '.msi', '.scr', '.vbs', '.js'];
+  const ext = path.extname(file.originalname).toLowerCase();
+
+  if (dangerousExts.includes(ext)) {
+    return cb(new Error('Bu dosya türü güvenlik nedeniyle yüklenemez'), false);
+  }
 
   if (allowedMimes.includes(file.mimetype)) {
     cb(null, true);
   } else {
-    cb(new Error('Desteklenmeyen dosya tipi: ' + file.mimetype), false);
+    cb(new Error('Desteklenmeyen dosya türü. İzin verilen: resim, PDF, Word, Excel, CSV, ZIP'), false);
   }
 };
 
-// Multer upload instance
+// Multer yapılandırması
 const upload = multer({
   storage: storage,
   fileFilter: fileFilter,
   limits: {
-    fileSize: MAX_FILE_SIZE,
-    files: 5 // Maximum 5 files per request
+    fileSize: 10 * 1024 * 1024, // 10 MB limit
+    files: 5 // Aynı anda en fazla 5 dosya
   }
 });
 
-// Error handler for multer
-const handleMulterError = (err, req, res, next) => {
-  if (err instanceof multer.MulterError) {
-    if (err.code === 'LIMIT_FILE_SIZE') {
-      return res.status(400).json({
-        error: `Dosya çok büyük. Maksimum: ${MAX_FILE_SIZE / 1024 / 1024} MB`
-      });
-    }
-    if (err.code === 'LIMIT_FILE_COUNT') {
-      return res.status(400).json({
-        error: 'Çok fazla dosya. Maksimum: 5 dosya'
-      });
-    }
-    return res.status(400).json({ error: 'Dosya yükleme hatası: ' + err.message });
+// Dosya silme fonksiyonu
+function deleteFile(filename) {
+  const filePath = path.join(uploadsDir, filename);
+  if (fs.existsSync(filePath)) {
+    fs.unlinkSync(filePath);
+    return true;
   }
-  next(err);
-};
+  return false;
+}
+
+// Dosya bilgisi alma
+function getFileInfo(filename) {
+  const filePath = path.join(uploadsDir, filename);
+  if (fs.existsSync(filePath)) {
+    const stats = fs.statSync(filePath);
+    return {
+      exists: true,
+      size: stats.size,
+      path: filePath
+    };
+  }
+  return { exists: false };
+}
 
 module.exports = {
   upload,
-  handleMulterError,
-  UPLOAD_DIR,
-  MAX_FILE_SIZE
+  deleteFile,
+  getFileInfo,
+  uploadsDir
 };

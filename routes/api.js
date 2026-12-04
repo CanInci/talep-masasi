@@ -139,6 +139,29 @@ function createAPIRoutes(pool) {
     }
   });
 
+  router.get('/canned-responses/:id', requireIT, async (req, res) => {
+    try {
+      const response = await cannedResponses.getCannedResponseById(pool, req.params.id);
+      if (!response) {
+        return res.status(404).json({ error: 'Hazır yanıt bulunamadı' });
+      }
+      res.json(response);
+    } catch (err) {
+      console.error(err);
+      res.status(500).json({ error: 'Hazır yanıt yüklenemedi' });
+    }
+  });
+
+  router.post('/canned-responses/:id/use', requireIT, async (req, res) => {
+    try {
+      await cannedResponses.incrementUsageCount(pool, req.params.id);
+      res.json({ success: true });
+    } catch (err) {
+      console.error(err);
+      res.status(500).json({ error: 'Kullanım sayısı güncellenemedi' });
+    }
+  });
+
   router.put('/canned-responses/:id', requireIT, async (req, res) => {
     try {
       const response = await cannedResponses.updateCannedResponse(pool, req.params.id, req.body);
