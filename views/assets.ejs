@@ -191,6 +191,10 @@
           </select>
         </label>
       </div>
+      <label class="field">
+        <span>AnyDesk kodu <small>(kasa / POS bilgisayarları için)</small></span>
+        <input id="assetRemoteId" maxlength="40" inputmode="numeric" placeholder="123 456 789">
+      </label>
       <label class="field" id="handoverField" hidden>
         <span>Devir notu <small>(zimmet sahibi değişiyor)</small></span>
         <input id="handoverNote" maxlength="300" placeholder="Örn. Elif Arslan'dan Kanyon mağazasına devredildi, cihaz sağlam">
@@ -407,6 +411,7 @@ function showAssetModal(assetId = null) {
       document.getElementById('purchasePrice').value = asset.purchase_price || '';
       document.getElementById('warrantyExpiry').value = asset.warranty_expiry ? asset.warranty_expiry.split('T')[0] : '';
       document.getElementById('assetNotes').value = asset.notes || '';
+      document.getElementById('assetRemoteId').value = asset.remote_id || '';
     }
   }
 
@@ -433,6 +438,7 @@ async function saveAsset(e) {
     department: document.getElementById('assetDepartment').value,
     assigned_to: document.getElementById('assignedTo').value || null,
     handover_note: document.getElementById('handoverNote').value,
+    remote_id: document.getElementById('assetRemoteId').value,
     purchase_date: document.getElementById('purchaseDate').value || null,
     purchase_price: document.getElementById('purchasePrice').value || null,
     warranty_expiry: document.getElementById('warrantyExpiry').value || null,
@@ -492,6 +498,7 @@ async function viewAsset(id) {
         <div><strong>Tip:</strong> ${esc(asset.type)}</div>
         <div><strong>Marka/Model:</strong> ${esc(asset.brand || '')} ${esc(asset.model || '')}</div>
         <div><strong>Seri No:</strong> ${esc(asset.serial_number || '-')}</div>
+        <div><strong>AnyDesk:</strong> ${asset.remote_id ? '<span class="mono">' + esc(asset.remote_id) + '</span>' : '-'}</div>
         <div><strong>Durum:</strong> ${getStatusText(asset.status)}</div>
         <div><strong>Lokasyon:</strong> ${esc(asset.location || '-')}</div>
         <div><strong>Departman:</strong> ${esc(asset.department || '-')}</div>

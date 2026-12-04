@@ -751,3 +751,34 @@ input, select, textarea { border-radius: 12px; }
 /* Nöbet bilgisi (üst bant) */
 .promo-bar .oncall { color: #ffd60a; margin-left: .4rem; }
 .promo-bar .oncall b { color: #fff; }
+
+/* AnyDesk / uzaktan oturum */
+.remote-id { display: flex; align-items: center; justify-content: space-between; gap: .6rem; background: var(--subtle-bg); border-radius: var(--radius-sm); padding: .55rem .7rem; }
+.remote-id .mono { font-size: 1.15rem; font-weight: 600; letter-spacing: .04em; }
+.remote-session { margin-top: .8rem; border-top: 1px solid var(--line); padding-top: .7rem; }
+.rec-live { color: var(--acil); font-weight: 600; margin: 0 0 .4rem; }
+/* Ses / ekran kaydı */
+.rec-box { display: flex; align-items: center; gap: .4rem; flex-wrap: wrap; margin-top: .5rem; }
+.rec-btn.recording { color: var(--acil); border-color: var(--acil); }
+.rec-state { font-size: .82rem; color: var(--muted); }
+.msg-media { display: block; max-width: 100%; margin: .3rem 0; border-radius: 8px; }
+video.msg-media { max-height: 240px; }
+.attachment-item audio { width: 100%; }
+/* Olaylar */
+.incident-list { display: flex; flex-direction: column; gap: 1rem; }
+.incident.active { box-shadow: inset 4px 0 0 var(--acil); }
+.incident-head { display: flex; justify-content: space-between; gap: 1rem; align-items: flex-start; }
+.incident-stats { text-align: center; }
+.incident-stats b { display: block; font-size: 1.6rem; }
+.incident-stats small { color: var(--muted); font-size: .75rem; }
+.incident-actions { display: flex; gap: .5rem; align-items: center; flex-wrap: wrap; margin-top: .8rem; }
+.incident-banner { margin-bottom: .8rem; max-width: 900px; margin-left: auto; margin-right: auto; }
+/* Memnuniyet */
+.sat-kpis { display: grid; grid-template-columns: repeat(3, 1fr); gap: .8rem; margin-bottom: .5rem; }
+.sat-kpis .kpi { background: var(--subtle-bg); }
+
+.remote-id #remoteIdText{white-space:nowrap}
+.lang-toggle{font-weight:700;font-size:.8rem;letter-spacing:.04em;text-decoration:none;padding:.25rem .5rem;border:1px solid var(--line,#d0d7e2);border-radius:999px;color:inherit}
+.lang-toggle:hover{border-color:#046eda;color:#046eda}
+.login-lang{position:absolute;top:1rem;right:1rem}
+.login-card{position:relative}

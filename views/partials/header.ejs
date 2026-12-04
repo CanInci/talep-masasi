@@ -1,10 +1,10 @@
 <!doctype html>
-<html lang="tr">
+<html lang="<%= typeof lang !== 'undefined' ? lang : 'tr' %>">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#046eda">
-  <title><%= typeof title !== 'undefined' ? title + ' · ' : '' %>Troy · Ticket Sistemi</title>
+  <title><%= typeof title !== 'undefined' ? __(title) + ' · ' : '' %>Troy · <%= __('Ticket Sistemi') %></title>
   <link rel="stylesheet" href="/style.css">
   <link rel="manifest" href="/manifest.webmanifest">
   <link rel="apple-touch-icon" href="/icons/icon-192.png">
@@ -17,12 +17,12 @@
 <% const nv = typeof nav !== 'undefined' ? nav : ''; const wh = workStatus(); %>
 <div class="promo-bar" data-hours>
   <div class="wrap">
-    <span class="hours <%= wh.open ? 'on' : 'off' %>">IT Destek çalışma saatleri <b>09.00 – 18.00</b>
-      <em data-hours-state><i class="dot"></i><span><%= wh.label %></span></em>
-      <% if (!wh.open && typeof oncall !== 'undefined' && oncall) { %><span class="oncall">· Acil durumda nöbetçi: <b><%= oncall.full_name %></b><%= oncall.phone ? ' · ' + oncall.phone : '' %></span><% } %></span>
+    <span class="hours <%= wh.open ? 'on' : 'off' %>"><%= __('IT Destek çalışma saatleri') %> <b>09.00 – 18.00</b>
+      <em data-hours-state><i class="dot"></i><span><%= __(wh.label) %></span></em>
+      <% if (!wh.open && typeof oncall !== 'undefined' && oncall) { %><span class="oncall"><%= __('· Acil durumda nöbetçi:') %> <b><%= oncall.full_name %></b><%= oncall.phone ? ' · ' + oncall.phone : '' %></span><% } %></span>
     <span class="promo-links">
-      <a href="/kb">Dokümanlar</a>
-      <a href="/tickets/new">Destek talebi oluştur</a>
+      <a href="/kb"><%= __('Dokümanlar') %></a>
+      <a href="/tickets/new"><%= __('Destek talebi oluştur') %></a>
     </span>
   </div>
 </div>
@@ -30,49 +30,50 @@
 <% (typeof announcements !== 'undefined' ? announcements : []).forEach(a => { %>
 <div class="ann-bar ann-<%= a.level %>" data-ann="<%= a.id %>" role="status">
   <div class="wrap"><span><%= a.level === 'danger' ? '🚨' : a.level === 'warning' ? '⚠️' : '📢' %> <%= a.message %><% if (a.ends_at) { %> <small>(<%= fmtDate(a.ends_at) %>'e kadar)</small><% } %></span>
-  <button type="button" class="ann-close" aria-label="Duyuruyu gizle">×</button></div>
+  <button type="button" class="ann-close" aria-label="<%= __('Duyuruyu gizle') %>">×</button></div>
 </div>
 <% }) %>
 
 <header class="site-head">
   <div class="wrap head-row">
-    <a class="logo" href="/" aria-label="Troy Ticket Sistemi ana sayfa"><%- include('logo') %><span class="logo-sub">Ticket Sistemi</span></a>
+    <a class="logo" href="/" aria-label="<%= __('Troy Ticket Sistemi ana sayfa') %>"><%- include('logo') %><span class="logo-sub"><%= __('Ticket Sistemi') %></span></a>
 
-    <button type="button" class="nav-toggle" id="nav-toggle" aria-label="Menü" aria-expanded="false" aria-controls="site-nav">
+    <button type="button" class="nav-toggle" id="nav-toggle" aria-label="<%= __('Menü') %>" aria-expanded="false" aria-controls="site-nav">
       <svg class="ic" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
     </button>
 
     <nav class="site-nav" id="site-nav">
-      <a href="/" class="<%= nv === 'list' ? 'on' : '' %>"><%= isIT ? 'Tüm talepler' : (isManager ? 'Departman talepleri' : 'Taleplerim') %></a>
-      <% if (isStaff) { %><a href="/dashboard" class="<%= nv === 'dash' ? 'on' : '' %>">Panel</a><% } %>
-      <% if (isIT) { %><a href="/board" class="<%= nv === 'board' ? 'on' : '' %>">Pano</a><% } %>
-      <a href="/tickets/new" class="<%= nv === 'new' ? 'on' : '' %>">Yeni talep</a>
-      <a href="/kb" class="<%= nv === 'kb' ? 'on' : '' %>">Dokümanlar</a>
-      <a href="/search" class="<%= nv === 'search' ? 'on' : '' %>">Arama</a>
-      <% if (isIT) { %><a href="/assets" class="<%= nv === 'assets' ? 'on' : '' %>">Zimmet</a><% } %>
-      <% if (isAdmin) { %><a href="/admin" class="<%= nv === 'admin' ? 'on' : '' %>">Yönetim</a><% } %>
+      <a href="/" class="<%= nv === 'list' ? 'on' : '' %>"><%= __(isIT ? 'Tüm talepler' : (isManager ? 'Departman talepleri' : 'Taleplerim')) %></a>
+      <% if (isStaff) { %><a href="/dashboard" class="<%= nv === 'dash' ? 'on' : '' %>"><%= __('Panel') %></a><% } %>
+      <% if (isIT) { %><a href="/board" class="<%= nv === 'board' ? 'on' : '' %>"><%= __('Pano') %></a><a href="/incidents" class="<%= nv === 'incidents' ? 'on' : '' %>"><%= __('Olaylar') %></a><% } %>
+      <a href="/tickets/new" class="<%= nv === 'new' ? 'on' : '' %>"><%= __('Yeni talep') %></a>
+      <a href="/kb" class="<%= nv === 'kb' ? 'on' : '' %>"><%= __('Dokümanlar') %></a>
+      <a href="/search" class="<%= nv === 'search' ? 'on' : '' %>"><%= __('Arama') %></a>
+      <% if (isIT) { %><a href="/assets" class="<%= nv === 'assets' ? 'on' : '' %>"><%= __('Zimmet') %></a><% } %>
+      <% if (isAdmin) { %><a href="/admin" class="<%= nv === 'admin' ? 'on' : '' %>"><%= __('Yönetim') %></a><% } %>
     </nav>
 
     <div class="head-tools">
-      <button type="button" id="theme-toggle" class="icon-btn theme-toggle" aria-label="Temayı değiştir" title="Karanlık/Aydınlık tema">
+      <a class="lang-toggle" href="/lang/<%= lang === 'en' ? 'tr' : 'en' %>" title="<%= lang === 'en' ? 'Türkçe' : 'English' %>"><%= lang === 'en' ? 'TR' : 'EN' %></a>
+      <button type="button" id="theme-toggle" class="icon-btn theme-toggle" aria-label="<%= __('Temayı değiştir') %>" title="<%= __('Karanlık/Aydınlık tema') %>">
         <svg class="ic ic-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
         <svg class="ic ic-moon" viewBox="0 0 24 24"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
       </button>
       <% if (user) { %>
       <div class="bell-wrap">
-        <button type="button" id="bell" class="icon-btn bell" aria-label="Bildirimler" aria-haspopup="true">
+        <button type="button" id="bell" class="icon-btn bell" aria-label="<%= __('Bildirimler') %>" aria-haspopup="true">
           <svg class="ic" viewBox="0 0 24 24"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9M13.7 21a2 2 0 0 1-3.4 0"/></svg>
           <span id="bell-count" class="badge" <%= unread ? '' : 'hidden' %>><%= unread > 9 ? '9+' : unread %></span>
         </button>
         <div id="bell-panel" class="bell-panel" hidden>
-          <div class="bp-head"><b>Bildirimler</b><button type="button" id="bell-readall" class="linkbtn">Tümünü okundu yap</button></div>
-          <div id="bell-list" class="bp-list"><p class="bp-empty">Yükleniyor…</p></div>
+          <div class="bp-head"><b><%= __('Bildirimler') %></b><button type="button" id="bell-readall" class="linkbtn"><%= __('Tümünü okundu yap') %></button></div>
+          <div id="bell-list" class="bp-list"><p class="bp-empty"><%= __('Yükleniyor…') %></p></div>
         </div>
       </div>
-      <div class="user-chip" title="<%= user.full_name %> · <%= ROLES[user.role] || '' %>">
-        <a class="user-link" href="/profile" title="Profilim ve parola"><i class="av"><%= initials(user.full_name) %></i>
-        <span class="u-name"><%= user.full_name %><small><%= user.title || ROLES[user.role] || 'Kullanıcı' %><%= user.location && !isIT ? ' · ' + user.location : '' %></small></span></a>
-        <form method="post" action="/logout"><button class="icon-btn logout" type="submit" title="Çıkış yap" aria-label="Çıkış yap"><svg class="ic" viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/></svg></button></form>
+      <div class="user-chip" title="<%= user.full_name %> · <%= __(ROLES[user.role] || '') %>">
+        <a class="user-link" href="/profile" title="<%= __('Profilim ve parola') %>"><i class="av"><%= initials(user.full_name) %></i>
+        <span class="u-name"><%= user.full_name %><small><%= user.title || __(ROLES[user.role] || 'Kullanıcı') %><%= user.location && !isIT ? ' · ' + user.location : '' %></small></span></a>
+        <form method="post" action="/logout"><button class="icon-btn logout" type="submit" title="<%= __('Çıkış yap') %>" aria-label="<%= __('Çıkış yap') %>"><svg class="ic" viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/></svg></button></form>
       </div>
       <% } %>
     </div>

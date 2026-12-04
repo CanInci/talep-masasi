@@ -2,88 +2,88 @@
 
 <div class="page-head">
   <div>
-    <h1>Gelişmiş arama</h1>
-    <p class="sub">Talep no, açan kişi, mağaza/departman, durum, öncelik ve tarihe göre filtreleyin.</p>
+    <h1><%= __('Gelişmiş arama') %></h1>
+    <p class="sub"><%= __('Talep no, açan kişi, mağaza/departman, durum, öncelik ve tarihe göre filtreleyin.') %></p>
   </div>
 </div>
 
-<% if (msg) { %><div class="flash" role="status"><%= msg %></div><% } %>
+<% if (msg) { %><div class="flash" role="status"><%= __(msg) %></div><% } %>
 
 <div class="search-layout">
   <form class="card search-form" method="get" action="/search">
-    <label class="field"><span>Arama</span>
-      <input type="search" name="q" value="<%= f.q %>" placeholder="TM-0012, konu, açıklama…">
+    <label class="field"><span><%= __('Arama') %></span>
+      <input type="search" name="q" value="<%= f.q %>" placeholder="<%= __('TM-0012, konu, açıklama…') %>">
     </label>
-    <fieldset><legend>Durum</legend>
-      <% STATUSES.forEach(s => { %><label class="checkbox"><input type="checkbox" name="status" value="<%= s %>" <%= f.status.includes(s) ? 'checked' : '' %>> <%= s %></label><% }) %>
+    <fieldset><legend><%= __('Durum') %></legend>
+      <% STATUSES.forEach(s => { %><label class="checkbox"><input type="checkbox" name="status" value="<%= s %>" <%= f.status.includes(s) ? 'checked' : '' %>> <%= __(s) %></label><% }) %>
     </fieldset>
-    <fieldset><legend>Öncelik</legend>
-      <% PRIORITIES.forEach(s => { %><label class="checkbox"><input type="checkbox" name="priority" value="<%= s %>" <%= f.priority.includes(s) ? 'checked' : '' %>> <%= s %></label><% }) %>
+    <fieldset><legend><%= __('Öncelik') %></legend>
+      <% PRIORITIES.forEach(s => { %><label class="checkbox"><input type="checkbox" name="priority" value="<%= s %>" <%= f.priority.includes(s) ? 'checked' : '' %>> <%= __(s) %></label><% }) %>
     </fieldset>
-    <label class="field"><span>Kategori</span>
-      <select name="category_id"><option value="">Tümü</option>
+    <label class="field"><span><%= __('Kategori') %></span>
+      <select name="category_id"><option value=""><%= __('Tümü') %></option>
         <% cats.forEach(c => { %>
           <option value="<%= c.id %>" <%= f.category_id === c.id ? 'selected' : '' %>><%= c.name %></option>
           <% c.subcategories.forEach(s => { %><option value="<%= s.id %>" <%= f.category_id === s.id ? 'selected' : '' %>>&nbsp;&nbsp;↳ <%= s.name %></option><% }) %>
         <% }) %>
       </select>
     </label>
-    <label class="field"><span>Talebi açan</span><input name="requester" value="<%= f.requester %>" placeholder="Ad veya birim"></label>
-    <label class="field"><span>Departman</span>
-      <select name="department"><option value="">Tümü</option>
+    <label class="field"><span><%= __('Talebi açan') %></span><input name="requester" value="<%= f.requester %>" placeholder="<%= __('Ad veya birim') %>"></label>
+    <label class="field"><span><%= __('Departman') %></span>
+      <select name="department"><option value=""><%= __('Tümü') %></option>
         <% departments.forEach(d => { %><option <%= f.department === d ? 'selected' : '' %>><%= d %></option><% }) %>
       </select>
     </label>
-    <label class="field"><span>Mağaza / lokasyon</span>
-      <select name="location"><option value="">Tümü</option>
+    <label class="field"><span><%= __('Mağaza / lokasyon') %></span>
+      <select name="location"><option value=""><%= __('Tümü') %></option>
         <% locations.forEach(l => { %><option <%= f.location === l ? 'selected' : '' %>><%= l %></option><% }) %>
       </select>
     </label>
     <% if (isIT) { %>
-    <label class="field"><span>Sorumlu</span>
-      <select name="assignee"><option value="">Tümü</option>
-        <option value="none" <%= f.assignee === 'none' ? 'selected' : '' %>>Atanmamış</option>
+    <label class="field"><span><%= __('Sorumlu') %></span>
+      <select name="assignee"><option value=""><%= __('Tümü') %></option>
+        <option value="none" <%= f.assignee === 'none' ? 'selected' : '' %>><%= __('Atanmamış') %></option>
         <% agents.forEach(a => { %><option value="<%= a.id %>" <%= String(a.id) === f.assignee ? 'selected' : '' %>><%= a.name %></option><% }) %>
       </select>
     </label>
-    <label class="field"><span>Ekip</span>
-      <select name="team"><option value="">Tümü</option>
+    <label class="field"><span><%= __('Ekip') %></span>
+      <select name="team"><option value=""><%= __('Tümü') %></option>
         <% TEAMS.forEach(t => { %><option <%= f.team === t ? 'selected' : '' %>><%= t %></option><% }) %>
       </select>
     </label>
     <% } %>
     <div class="row two">
-      <label class="field"><span>Başlangıç</span><input type="date" name="from" value="<%= f.from %>"></label>
-      <label class="field"><span>Bitiş</span><input type="date" name="to" value="<%= f.to %>"></label>
+      <label class="field"><span><%= __('Başlangıç') %></span><input type="date" name="from" value="<%= f.from %>"></label>
+      <label class="field"><span><%= __('Bitiş') %></span><input type="date" name="to" value="<%= f.to %>"></label>
     </div>
-    <label class="field"><span>SLA</span>
-      <select name="sla"><option value="">Tümü</option>
-        <option value="breached" <%= f.sla === 'breached' ? 'selected' : '' %>>İhlal edilmiş</option>
-        <option value="risk" <%= f.sla === 'risk' ? 'selected' : '' %>>Süresi dolmak üzere</option>
-        <option value="ok" <%= f.sla === 'ok' ? 'selected' : '' %>>Hedef içinde</option>
+    <label class="field"><span><%= __('SLA') %></span>
+      <select name="sla"><option value=""><%= __('Tümü') %></option>
+        <option value="breached" <%= f.sla === 'breached' ? 'selected' : '' %>><%= __('İhlal edilmiş') %></option>
+        <option value="risk" <%= f.sla === 'risk' ? 'selected' : '' %>><%= __('Süresi dolmak üzere') %></option>
+        <option value="ok" <%= f.sla === 'ok' ? 'selected' : '' %>><%= __('Hedef içinde') %></option>
       </select>
     </label>
-    <label class="checkbox"><input type="checkbox" name="files" value="1" <%= f.files ? 'checked' : '' %>> Sadece ek dosyası olanlar</label>
-    <label class="field"><span>Sıralama</span>
+    <label class="checkbox"><input type="checkbox" name="files" value="1" <%= f.files ? 'checked' : '' %>> <%= __('Sadece ek dosyası olanlar') %></label>
+    <label class="field"><span><%= __('Sıralama') %></span>
       <select name="sort">
-        <option value="newest" <%= f.sort === 'newest' ? 'selected' : '' %>>En yeni</option>
-        <option value="oldest" <%= f.sort === 'oldest' ? 'selected' : '' %>>En eski</option>
-        <option value="updated" <%= f.sort === 'updated' ? 'selected' : '' %>>Son güncellenen</option>
-        <option value="priority" <%= f.sort === 'priority' ? 'selected' : '' %>>Önceliğe göre</option>
+        <option value="newest" <%= f.sort === 'newest' ? 'selected' : '' %>><%= __('En yeni') %></option>
+        <option value="oldest" <%= f.sort === 'oldest' ? 'selected' : '' %>><%= __('En eski') %></option>
+        <option value="updated" <%= f.sort === 'updated' ? 'selected' : '' %>><%= __('Son güncellenen') %></option>
+        <option value="priority" <%= f.sort === 'priority' ? 'selected' : '' %>><%= __('Önceliğe göre') %></option>
       </select>
     </label>
     <div class="actions">
-      <button class="btn primary" type="submit">Ara</button>
-      <a class="btn ghost" href="/search">Temizle</a>
+      <button class="btn primary" type="submit"><%= __('Ara') %></button>
+      <a class="btn ghost" href="/search"><%= __('Temizle') %></a>
     </div>
 
     <% if (saved.length) { %>
     <div class="saved-searches">
-      <h3>Kayıtlı aramalarım</h3>
+      <h3><%= __('Kayıtlı aramalarım') %></h3>
       <% saved.forEach(s => { %>
         <div class="saved-row">
           <a href="/search?<%= s.params %>"><%= s.name %></a>
-          <button class="linkbtn" formaction="/search/saved/<%= s.id %>/delete" formmethod="post" title="Sil">✕</button>
+          <button class="linkbtn" formaction="/search/saved/<%= s.id %>/delete" formmethod="post" title="<%= __('Sil') %>">✕</button>
         </div>
       <% }) %>
     </div>
@@ -92,58 +92,58 @@
 
   <div>
     <% if (!searched) { %>
-      <div class="empty"><p>Soldaki filtreleri seçip <b>Ara</b>'ya basın.</p></div>
+      <div class="empty"><p><%= __('Soldaki filtreleri seçip') %> <b><%= __('Ara') %></b><%= __('\'ya basın.') %></p></div>
     <% } else { %>
       <div class="search-toolbar">
         <span class="count"><%= tickets.length %> talep bulundu<%= tickets.length === 300 ? ' (ilk 300)' : '' %></span>
         <form method="post" action="/search/save" class="inline-form">
           <input type="hidden" name="params" value="<%= qs %>">
-          <input name="name" maxlength="80" required placeholder="Arama adı (örn. Kanyon açık talepler)">
-          <button class="btn" type="submit">💾 Kaydet</button>
+          <input name="name" maxlength="80" required placeholder="<%= __('Arama adı (örn. Kanyon açık talepler)') %>">
+          <button class="btn" type="submit"><%= __('💾 Kaydet') %></button>
         </form>
-        <a class="btn ghost" href="/search/export.csv?<%= qs %>">⬇ CSV / Excel</a>
+        <a class="btn ghost" href="/search/export.csv?<%= qs %>"><%= __('⬇ CSV / Excel') %></a>
       </div>
 
       <% if (!tickets.length) { %>
-        <div class="empty"><p>Bu filtrelere uyan talep yok.</p></div>
+        <div class="empty"><p><%= __('Bu filtrelere uyan talep yok.') %></p></div>
       <% } else { %>
       <form method="post" action="/search/bulk" id="bulkForm">
         <input type="hidden" name="back" value="<%= qs %>">
         <% if (isIT) { %>
         <div class="bulk-bar">
-          <span id="selCount">0 seçili</span>
+          <span id="selCount"><%= __('0 seçili') %></span>
           <select name="action" id="bulkAction" required>
-            <option value="">Toplu işlem…</option>
-            <option value="status">Durum değiştir</option>
-            <option value="priority">Öncelik değiştir</option>
-            <option value="assign">Sorumlu ata</option>
-            <option value="team">Ekibe yönlendir</option>
-            <option value="delete">Sil</option>
+            <option value=""><%= __('Toplu işlem…') %></option>
+            <option value="status"><%= __('Durum değiştir') %></option>
+            <option value="priority"><%= __('Öncelik değiştir') %></option>
+            <option value="assign"><%= __('Sorumlu ata') %></option>
+            <option value="team"><%= __('Ekibe yönlendir') %></option>
+            <option value="delete"><%= __('Sil') %></option>
           </select>
-          <select name="status" data-for="status" hidden><% STATUSES.forEach(s => { %><option><%= s %></option><% }) %></select>
-          <select name="priority" data-for="priority" hidden><% PRIORITIES.forEach(s => { %><option><%= s %></option><% }) %></select>
-          <select name="assignee_id" data-for="assign" hidden><option value="">Atanmadı</option><% agents.forEach(a => { %><option value="<%= a.id %>"><%= a.name %></option><% }) %></select>
+          <select name="status" data-for="status" hidden><% STATUSES.forEach(s => { %><option value="<%= s %>"><%= __(s) %></option><% }) %></select>
+          <select name="priority" data-for="priority" hidden><% PRIORITIES.forEach(s => { %><option value="<%= s %>"><%= __(s) %></option><% }) %></select>
+          <select name="assignee_id" data-for="assign" hidden><option value=""><%= __('Atanmadı') %></option><% agents.forEach(a => { %><option value="<%= a.id %>"><%= a.name %></option><% }) %></select>
           <select name="team" data-for="team" hidden><% TEAMS.forEach(t => { %><option><%= t %></option><% }) %></select>
-          <button class="btn primary" type="submit">Uygula</button>
+          <button class="btn primary" type="submit"><%= __('Uygula') %></button>
         </div>
         <% } %>
         <table class="tickets">
           <thead><tr>
-            <% if (isIT) { %><th><input type="checkbox" id="selAll" aria-label="Tümünü seç"></th><% } %>
-            <th>No</th><th>Konu</th><th>Kategori</th><th>Öncelik</th><th>Durum</th><th>Sorumlu</th><th>Lokasyon</th><th>Tarih</th>
+            <% if (isIT) { %><th><input type="checkbox" id="selAll" aria-label="<%= __('Tümünü seç') %>"></th><% } %>
+            <th><%= __('No') %></th><th><%= __('Konu') %></th><th><%= __('Kategori') %></th><th><%= __('Öncelik') %></th><th><%= __('Durum') %></th><th><%= __('Sorumlu') %></th><th><%= __('Lokasyon') %></th><th><%= __('Tarih') %></th>
           </tr></thead>
           <tbody>
           <% tickets.forEach(t => { %>
             <tr class="p-<%= slug(t.priority) %>">
-              <% if (isIT) { %><td data-label="Seç"><input type="checkbox" name="ids" value="<%= t.id %>" class="sel"></td><% } %>
-              <td data-label="No" class="mono"><%= code(t.id) %></td>
-              <td data-label="Konu" class="subject"><a href="/tickets/<%= t.id %>"><%= t.title %></a><small><%= t.requester %><%= t.department ? ' · ' + t.department : '' %></small></td>
-              <td data-label="Kategori"><%= t.category %><%= t.subcategory_name ? ' › ' + t.subcategory_name : '' %></td>
-              <td data-label="Öncelik"><span class="tag pr-<%= slug(t.priority) %>"><i class="dot"></i><%= t.priority %></span></td>
-              <td data-label="Durum"><span class="tag st-<%= slug(t.status) %>"><i class="dot"></i><%= t.status %></span><% if (t.sla_breached) { %> <span class="sla-chip" title="SLA ihlali">SLA</span><% } %></td>
-              <td data-label="Sorumlu"><%= t.assignee_name || '—' %><small class="muted"><br><%= t.team %></small></td>
-              <td data-label="Lokasyon"><%= t.location || '—' %></td>
-              <td data-label="Tarih"><%= fmtDate(t.created_at) %></td>
+              <% if (isIT) { %><td data-label="<%= __('Seç') %>"><input type="checkbox" name="ids" value="<%= t.id %>" class="sel"></td><% } %>
+              <td data-label="<%= __('No') %>" class="mono"><%= code(t.id) %></td>
+              <td data-label="<%= __('Konu') %>" class="subject"><a href="/tickets/<%= t.id %>"><%= t.title %></a><small><%= t.requester %><%= t.department ? ' · ' + t.department : '' %></small></td>
+              <td data-label="<%= __('Kategori') %>"><%= t.category %><%= t.subcategory_name ? ' › ' + t.subcategory_name : '' %></td>
+              <td data-label="<%= __('Öncelik') %>"><span class="tag pr-<%= slug(t.priority) %>"><i class="dot"></i><%= __(t.priority) %></span></td>
+              <td data-label="<%= __('Durum') %>"><span class="tag st-<%= slug(t.status) %>"><i class="dot"></i><%= __(t.status) %></span><% if (t.sla_breached) { %> <span class="sla-chip" title="<%= __('SLA ihlali') %>"><%= __('SLA') %></span><% } %></td>
+              <td data-label="<%= __('Sorumlu') %>"><%= t.assignee_name || '—' %><small class="muted"><br><%= t.team %></small></td>
+              <td data-label="<%= __('Lokasyon') %>"><%= t.location || '—' %></td>
+              <td data-label="<%= __('Tarih') %>"><%= fmtDate(t.created_at) %></td>
             </tr>
           <% }) %>
           </tbody>

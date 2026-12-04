@@ -1,16 +1,19 @@
-<%- include('partials/header', { title: mode === 'new' ? 'Yeni talep' : 'Talebi düzenle', nav: mode === 'new' ? 'new' : 'list' }) %>
+<%- include('partials/header', { title: __(mode === 'new' ? 'Yeni talep' : 'Talebi düzenle'), nav: mode === 'new' ? 'new' : 'list' }) %>
 
 <div class="page-head">
-  <h1><%= mode === 'new' ? 'Yeni talep' : 'Talebi düzenle' %></h1>
+  <h1><%= __(mode === 'new' ? 'Yeni talep' : 'Talebi düzenle') %></h1>
 </div>
 
 <% if (Object.keys(errors).length) { %>
-  <div class="flash error" role="alert">Formda düzeltilmesi gereken alanlar var.</div>
+  <div class="flash error" role="alert"><%= __('Formda düzeltilmesi gereken alanlar var.') %></div>
 <% } %>
 
+<% if (mode === 'new' && typeof incidents !== 'undefined' && incidents.length) { %>
+  <% incidents.forEach(i => { %><div class="flash error incident-banner">📣 <b><%= __('Bilinen sorun:') %></b> <%= i.title %><%= i.location ? ' (' + i.location + ')' : '' %> — IT ekibi ilgileniyor. Aynı sorun için talep açarsanız otomatik olarak bu olaya bağlanır.</div><% }) %>
+<% } %>
 <% if (mode === 'new') { %>
 <section class="tpl-picker" id="tplPicker" hidden>
-  <h2>Hızlı başlangıç: şablon seçin</h2>
+  <h2><%= __('Hızlı başlangıç: şablon seçin') %></h2>
   <div class="tpl-grid" id="tplGrid"></div>
 </section>
 <% } %>
@@ -21,8 +24,8 @@
   <div class="flash" id="tplBanner" hidden></div>
   <!-- Konu -->
   <label class="field <%= errors.title ? 'bad' : '' %>">
-    <span>Konu <strong>*</strong></span>
-    <input name="title" id="ticketTitle" maxlength="120" required minlength="5" value="<%= t.title || '' %>" placeholder="Sorunu kısaca özetleyin">
+    <span><%= __('Konu') %> <strong>*</strong></span>
+    <input name="title" id="ticketTitle" maxlength="120" required minlength="5" value="<%= t.title || '' %>" placeholder="<%= __('Sorunu kısaca özetleyin') %>">
     <em class="err" data-err="title"><%= errors.title || '' %></em>
   </label>
 
@@ -30,7 +33,7 @@
   <div id="kbSuggestions" class="kb-suggestions" style="display: none;">
     <div class="kb-header">
       <span class="icon">💡</span>
-      <strong>Bu dokümanlar sorununuzu çözebilir:</strong>
+      <strong><%= __('Bu dokümanlar sorununuzu çözebilir:') %></strong>
     </div>
     <div id="kbList"></div>
   </div>
@@ -38,17 +41,17 @@
   <!-- Kategori ve Alt Kategori -->
   <div class="row two">
     <label class="field <%= errors.category ? 'bad' : '' %>">
-      <span>Ana Kategori <strong>*</strong></span>
+      <span><%= __('Ana Kategori') %> <strong>*</strong></span>
       <select name="category_id" id="mainCategory" required data-selected="<%= t.category_id || '' %>">
-        <option value="">Kategori seçin</option>
+        <option value=""><%= __('Kategori seçin') %></option>
       </select>
       <em class="err" data-err="category"><%= errors.category || '' %></em>
     </label>
 
     <label class="field <%= errors.subcategory ? 'bad' : '' %>" id="subcategoryField" style="display: none;">
-      <span>Alt Kategori <strong>*</strong></span>
+      <span><%= __('Alt Kategori') %> <strong>*</strong></span>
       <select name="subcategory_id" id="subCategory" data-selected="<%= t.subcategory_id || '' %>">
-        <option value="">Alt kategori seçin</option>
+        <option value=""><%= __('Alt kategori seçin') %></option>
       </select>
       <em class="err" data-err="subcategory"><%= errors.subcategory || '' %></em>
     </label>
@@ -57,39 +60,45 @@
   <!-- Öncelik ve Talep Sahibi -->
   <div class="row <%= isIT ? 'three' : 'two' %>">
     <label class="field <%= errors.priority ? 'bad' : '' %>">
-      <span>Öncelik <strong>*</strong></span>
+      <span><%= __('Öncelik') %> <strong>*</strong></span>
       <select name="priority" required>
-        <% PRIORITIES.forEach(c => { %><option <%= t.priority === c ? 'selected' : '' %>><%= c %></option><% }) %>
+        <% PRIORITIES.forEach(c => { %><option value="<%= c %>" <%= t.priority === c ? 'selected' : '' %>><%= __(c) %></option><% }) %>
       </select>
       <em class="err" data-err="priority"><%= errors.priority || '' %></em>
     </label>
 
     <% if (isIT) { %>
     <label class="field <%= errors.requester ? 'bad' : '' %>">
-      <span>Talep Sahibi <strong>*</strong></span>
-      <input name="requester" maxlength="80" required minlength="2" value="<%= t.requester || '' %>" placeholder="Ad Soyad" list="peopleList" autocomplete="off">
+      <span><%= __('Talep Sahibi') %> <strong>*</strong></span>
+      <input name="requester" maxlength="80" required minlength="2" value="<%= t.requester || '' %>" placeholder="<%= __('Ad Soyad') %>" list="peopleList" autocomplete="off">
       <datalist id="peopleList"><% (typeof people !== 'undefined' ? people : []).forEach(p => { %><option value="<%= p.full_name %>"><%= [p.title, p.department, p.location].filter(Boolean).join(' · ') %></option><% }) %></datalist>
       <em class="err" data-err="requester"><%= errors.requester || '' %></em>
     </label>
 
     <% } %>
     <label class="field">
-      <span>Mağaza / Lokasyon</span>
+      <span><%= __('Mağaza / Lokasyon') %></span>
       <select name="location" id="locationSelect" data-selected="<%= t.location || '' %>">
-        <option value="">Lokasyon seçin</option>
+        <option value=""><%= __('Lokasyon seçin') %></option>
       </select>
     </label>
   </div>
 
   <% if (!isIT) { %>
-    <p class="hint">Talep sahibi: <b><%= user.full_name %></b></p>
+    <p class="hint"><%= __('Talep sahibi:') %> <b><%= user.full_name %></b></p>
   <% } %>
+
+  <label class="field <%= errors.remote_id ? 'bad' : '' %>">
+    <span><%= __('AnyDesk kodu') %> <small><%= __('(isteğe bağlı · uzaktan destek için ·') %> <a href="/kb/anydesk-kurulum-ve-kod-paylasma" target="_blank"><%= __('nasıl bulunur?') %></a>)</small></span>
+    <input name="remote_id" maxlength="40" inputmode="numeric" value="<%= t.remote_id || '' %>" placeholder="123 456 789" autocomplete="off">
+    <em class="err" data-err="remote_id"><%= errors.remote_id || '' %></em>
+  </label>
 
   <% if (mode === 'new' && myAssets && myAssets.length) { %>
   <label class="field">
-    <span>İlgili cihaz <small>(zimmetinizdeki)</small></span>
+    <span><%= __('İlgili cihaz') %> <small><%= __('(zimmetinizdeki)') %></small></span>
     <select name="asset_id">
-      <option value="">Cihazla ilgili değil / bilmiyorum</option>
+      <option value=""><%= __('Cihazla ilgili değil / bilmiyorum') %></option>
       <% myAssets.forEach(a => { %><option value="<%= a.id %>" <%= typeof preAsset !== 'undefined' && preAsset === a.id ? 'selected' : '' %>><%= a.name %> · <%= a.asset_tag %><%= a.serial_number ? ' · SN ' + a.serial_number : '' %></option><% }) %>
     </select>
   </label>
@@ -100,27 +109,25 @@
 
   <!-- Açıklama -->
   <label class="field <%= errors.description ? 'bad' : '' %>">
-    <span>Detaylı Açıklama <strong>*</strong></span>
-    <textarea name="description" rows="7" maxlength="2000" required minlength="10" placeholder="• Ne oldu? (Sorunu detaylı açıklayın)
-• Ne zaman başladı?
-• Hata mesajı var mı?
-• Kimleri etkiliyor?"><%= t.description || '' %></textarea>
+    <span><%= __('Detaylı Açıklama') %> <strong>*</strong></span>
+    <textarea name="description" rows="7" maxlength="2000" required minlength="10" placeholder="<%= __('• Ne oldu? (Sorunu detaylı açıklayın)\n• Ne zaman başladı?\n• Hata mesajı var mı?\n• Kimleri etkiliyor?') %>"><%= t.description || '' %></textarea>
     <em class="err" data-err="description"><%= errors.description || '' %></em>
   </label>
 
   <!-- Dosya Yükleme -->
   <div class="field file-upload-area">
-    <span>Ekler <small>(Opsiyonel, maksimum 5 dosya, her biri 10 MB)</small></span>
+    <span><%= __('Ekler') %> <small><%= __('(Opsiyonel, en fazla 5 dosya, her biri 15 MB · sesli mesaj ve ekran kaydı eklenebilir)') %></small></span>
     <div class="dropzone" id="dropzone">
       <div class="dropzone-message">
         <span class="icon">📎</span>
-        <p><strong>Dosyaları buraya sürükleyin</strong> veya tıklayarak seçin</p>
-        <p class="hint">Ekran görüntüsü, log, Excel/CSV şablonu · PNG, JPG, PDF, XLSX, CSV, TXT, LOG, ZIP</p>
+        <p><strong><%= __('Dosyaları buraya sürükleyin') %></strong> <%= __('veya tıklayarak seçin') %></p>
+        <p class="hint"><%= __('Ekran görüntüsü, log, Excel/CSV şablonu · PNG, JPG, PDF, XLSX, CSV, TXT, LOG, ZIP') %></p>
       </div>
-      <button type="button" class="btn camera-btn" id="cameraBtn">📷 Fotoğraf çek</button>
+      <button type="button" class="btn camera-btn" id="cameraBtn"><%= __('📷 Fotoğraf çek') %></button>
       <input type="file" id="cameraInput" accept="image/*" capture="environment" style="display: none;">
       <input type="file" id="fileInput" multiple accept="image/*,.pdf,.doc,.docx,.xls,.xlsx,.txt,.log,.csv,.zip,.rar" style="display: none;">
     </div>
+    <div class="rec-box" id="formRecorder"></div>
     <div id="fileList" class="file-list"></div>
     <em class="err" data-err="attachments"><%= errors.attachments || '' %></em>
   </div>
@@ -129,9 +136,9 @@
   <div class="actions">
     <button class="btn primary" type="submit" id="submitBtn">
       <span class="icon">✓</span>
-      <%= mode === 'new' ? 'Talebi Oluştur' : 'Değişiklikleri Kaydet' %>
+      <%= __(mode === 'new' ? 'Talebi Oluştur' : 'Değişiklikleri Kaydet') %>
     </button>
-    <a class="btn ghost" href="<%= mode === 'new' ? '/' : '/tickets/' + t.id %>">Vazgeç</a>
+    <a class="btn ghost" href="<%= mode === 'new' ? '/' : '/tickets/' + t.id %>"><%= __('Vazgeç') %></a>
   </div>
 </form>
 
@@ -217,6 +224,7 @@
 #submitBtn .icon { margin-right: 0.5rem; }
 </style>
 
+<script src="/recorder.js"></script>
 <script>
 (function () {
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -332,7 +340,7 @@
   const fileInput = document.getElementById('fileInput');
   const cameraInput = document.getElementById('cameraInput');
   const fileList = document.getElementById('fileList');
-  const MAX = 5, MAX_SIZE = 10 * 1024 * 1024;
+  const MAX = 5, MAX_SIZE = 15 * 1024 * 1024;
   let selectedFiles = [];
 
   dropzone.addEventListener('click', () => fileInput.click());
@@ -351,7 +359,7 @@
   function handleFiles(files) {
     Array.from(files).forEach(file => {
       if (selectedFiles.length >= MAX) { alert(`En fazla ${MAX} dosya ekleyebilirsiniz.`); return; }
-      if (file.size > MAX_SIZE) { alert(`${file.name} çok büyük (en fazla 10 MB)`); return; }
+      if (file.size > MAX_SIZE) { alert(`${file.name} çok büyük (en fazla 15 MB)`); return; }
       selectedFiles.push(file);
     });
     renderFileList();
@@ -376,6 +384,8 @@
   function getFileIcon(type) {
     type = type || '';
     if (type.includes('image')) return '🖼️';
+    if (type.includes('audio')) return '🎤';
+    if (type.includes('video')) return '🎬';
     if (type.includes('pdf')) return '📄';
     if (type.includes('excel') || type.includes('spreadsheet') || type.includes('csv')) return '📊';
     if (type.includes('word') || type.includes('document')) return '📝';
@@ -422,6 +432,7 @@
 
   loadCategories();
   loadLocations();
+  if (window.TMRecorder) TMRecorder.mount(document.getElementById('formRecorder'), file => handleFiles([file]));
 
   // ---- Talep şablonları ----
   const grid = document.getElementById('tplGrid');

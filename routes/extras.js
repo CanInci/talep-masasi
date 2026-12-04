@@ -140,7 +140,7 @@ function routes(app, ctx) {
 
   // ---- 1) Profil ----
   app.get('/profile', wrap(async (req, res) => {
-    const u = (await pool.query('SELECT id, username, full_name, title, email, phone, department, location, role, last_login, totp_enabled, totp_secret FROM users WHERE id = $1', [req.user.id])).rows[0];
+    const u = (await pool.query('SELECT id, username, full_name, title, email, phone, department, location, role, last_login, totp_enabled, totp_secret, remote_id FROM users WHERE id = $1', [req.user.id])).rows[0];
     // 2FA kurulumu başlatıldıysa (gizli anahtar var, henüz açılmadı) QR gösterilir
     let totpQr = null;
     if (u.totp_secret && !u.totp_enabled) {
@@ -165,8 +165,10 @@ function routes(app, ctx) {
       if (dup.rows.length) errors.email = 'Bu e-posta başka bir hesapta kayıtlı.';
     }
     if (Object.keys(errors).length) return res.redirect('/profile?err=' + encodeURIComponent(errors.email));
-    await pool.query('UPDATE users SET email = $1, phone = $2, location = COALESCE(NULLIF($3, \'\'), location) WHERE id = $4',
-      [email || null, clean(req.body.phone, 30) || null, clean(req.body.location, 100), req.user.id]);
+    const rid = require('./features3').cleanRemoteId(req.body.remote_id);
+    if (rid === undefined) return res.redirect('/profile?err=' + encodeURIComponent('AnyDesk kodu geçersiz (9-10 haneli sayı olmalı).'));
+    await pool.query('UPDATE users SET email = $1, phone = $2, location = COALESCE(NULLIF($3, \'\'), location), remote_id = $5 WHERE id = $4',
+      [email || null, clean(req.body.phone, 30) || null, clean(req.body.location, 100), req.user.id, rid]);
     res.redirect('/profile?ok=profile');
   }));
 
@@ -213,8 +215,15 @@ function routes(app, ctx) {
     const rating = Math.round(Number(req.body.rating));
     if (!(rating >= 1 && rating <= 5)) return res.redirect('/tickets/' + t.id + '?err=rating');
     const feedback = clean(req.body.feedback, 1000) || null;
-    await pool.query(`INSERT INTO satisfaction_surveys (ticket_id, rating, feedback) VALUES ($1,$2,$3)
-      ON CONFLICT (ticket_id) DO UPDATE SET rating = EXCLUDED.rating, feedback = EXCLUDED.feedback, created_at = NOW()`, [t.id, rating, feedback]);
+    const reason = rating <= 2 && require('./features3').LOW_REASONS.includes(req.body.reason) ? req.body.reason : null;
+    await pool.query(`INSERT INTO satisfaction_surveys (ticket_id, rating, feedback, reason) VALUES ($1,$2,$3,$4)
+      ON CONFLICT (ticket_id) DO UPDATE SET rating = EXCLUDED.rating, feedback = EXCLUDED.feedback, reason = EXCLUDED.reason, created_at = NOW()`, [t.id, rating, feedback, reason]);
+    // Düşük puan → birim yöneticisi, sistem yöneticisi ve sorumlu uzmana ayrıca uyarı
+    if (rating <= 2) {
+      const mgrs = (await pool.query(`SELECT id FROM users WHERE COALESCE(is_active, TRUE) AND (role = 'admin' OR (role = 'manager' AND department = $1))`,
+        [t.department || ''])).rows.map(r => r.id);
+      await notify([...mgrs, t.assignee_user_id], t.id, `⚠️ Düşük puan (${rating}/5): ${code(t.id)} · ${reason || 'neden belirtilmedi'}${feedback ? ' · "' + feedback.slice(0, 60) + '"' : ''}`, req.user.id);
+    }
     await pool.query('UPDATE tickets SET closed_at = COALESCE(closed_at, NOW()) WHERE id = $1', [t.id]);
     await note(t.id, `Talep sahibi çözümü onayladı (${'★'.repeat(rating)}${'☆'.repeat(5 - rating)})`, req.user);
     log(req, t.id, 'Değerlendirme', null, `${rating}/5${feedback ? ' · ' + feedback : ''}`);

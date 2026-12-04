@@ -1,0 +1,45 @@
+<%- include('partials/header', { title: 'Olaylar', nav: 'incidents' }) %>
+
+<div class="page-head">
+  <div>
+    <span class="role-chip">IT Yönetim Paneli</span>
+    <h1>Olaylar / bilinen sorunlar</h1>
+    <p class="sub">Geniş çaplı sorunlar (örn. "Kanyon'da internet yok"). Etkin olaya uyan yeni talepler otomatik bağlanır; olay çözülünce hepsi birlikte kapanır.
+      Yeni olay başlatmak için ilgili talebin sayfasında <b>"Olay olarak işaretle"</b> deyin.</p>
+  </div>
+</div>
+
+<% if (msg) { %><div class="flash" role="status"><%= __(msg) %></div><% } %>
+
+<% if (!rows.length) { %>
+  <div class="empty"><p>Henüz olay kaydı yok.</p></div>
+<% } else { %>
+<div class="incident-list">
+  <% rows.forEach(i => { %>
+  <section class="card incident <%= i.status === 'active' ? 'active' : '' %>">
+    <div class="incident-head">
+      <div>
+        <h2 style="margin:0"><%= i.status === 'active' ? '🔴' : '✅' %> <%= i.title %></h2>
+        <small class="muted"><%= i.location || 'Tüm lokasyonlar' %><%= i.category_name ? ' · ' + i.category_name : '' %> · <%= i.creator || '' %> · <%= fmtDate(i.created_at) %>
+          <% if (i.resolved_at) { %> → çözüldü <%= fmtDate(i.resolved_at) %><% } %></small>
+      </div>
+      <div class="incident-stats"><b><%= i.linked %></b><small>bağlı talep</small></div>
+    </div>
+    <% if ((i.keywords || []).length) { %><p class="kb-tags" style="margin:.5rem 0 0"><% i.keywords.forEach(k => { %><span class="chip">#<%= k %></span> <% }) %></p><% } %>
+    <% if (i.resolution) { %><p class="desc" style="margin-top:.5rem"><b>Çözüm:</b> <%= i.resolution %></p><% } %>
+    <div class="incident-actions">
+      <% if (i.master_ticket_id) { %><a class="btn small" href="/tickets/<%= i.master_ticket_id %>">Ana talep <%= code(i.master_ticket_id) %></a><% } %>
+      <a class="btn small ghost" href="/search?q=&sort=newest&incident=<%= i.id %>" hidden>Talepler</a>
+      <% if (i.status === 'active') { %>
+      <form method="post" action="/incidents/<%= i.id %>/resolve" class="inline-form" data-confirm="Olay çözülsün mü? Bağlı tüm talepler kapatılacak.">
+        <input name="resolution" maxlength="1000" placeholder="Çözüm notu (talep sahiplerine gider)">
+        <button class="btn primary small" type="submit">✓ Çözüldü</button>
+      </form>
+      <% } %>
+    </div>
+  </section>
+  <% }) %>
+</div>
+<% } %>
+
+<%- include('partials/footer') %>

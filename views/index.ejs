@@ -4,36 +4,36 @@
   <div>
     <span class="role-chip"><%= isIT ? 'IT Yönetim Paneli' : (user.department || '') + ' · Birim Yöneticisi' %></span>
     <h1><%= isIT ? 'Tüm talepler' : 'Departman talepleri' %></h1>
-    <p class="sub">Ekibin açık işlerini tek ekrandan takip edin, atayın ve çözün.</p>
+    <p class="sub"><%= __('Ekibin açık işlerini tek ekrandan takip edin, atayın ve çözün.') %></p>
   </div>
-  <a class="btn primary" href="/tickets/new"><svg class="ic" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>Yeni talep</a>
+  <a class="btn primary" href="/tickets/new"><svg class="ic" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg><%= __('Yeni talep') %></a>
 </div>
 <% } else { %>
 <section class="welcome">
   <div>
-    <h1>Merhaba, <%= user.full_name.split(' ')[0] %></h1>
-    <p>Bir sorun mu yaşıyorsunuz? Talebinizi oluşturun, IT ekibi sizinle ilgilensin. Aşağıdan taleplerinizin durumunu izleyebilirsiniz.</p>
+    <h1><%= __('Merhaba') %>, <%= user.full_name.split(' ')[0] %></h1>
+    <p><%= __('Bir sorun mu yaşıyorsunuz? Talebinizi oluşturun, IT ekibi sizinle ilgilensin. Aşağıdan taleplerinizin durumunu izleyebilirsiniz.') %></p>
   </div>
-  <a class="btn light" href="/tickets/new"><svg class="ic" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>Destek talebi oluştur</a>
+  <a class="btn light" href="/tickets/new"><svg class="ic" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg><%= __('Destek talebi oluştur') %></a>
 </section>
 <% } %>
 
-<% if (msg) { %><div class="flash" role="status"><%= msg %></div><% } %>
+<% if (msg) { %><div class="flash" role="status"><%= __(msg) %></div><% } %>
 
 <% if (pendingApprovals.length) { %>
 <section class="card approval-list">
-  <h2>✋ Onayınızı bekleyen talepler <span class="badge"><%= pendingApprovals.length %></span></h2>
+  <h2><%= __('✋ Onayınızı bekleyen talepler') %> <span class="badge"><%= pendingApprovals.length %></span></h2>
   <ul class="kb-related"><% pendingApprovals.forEach(p => { %><li><a href="/tickets/<%= p.id %>"><%= code(p.id) %> · <%= p.title %></a> <small class="muted">— <%= p.requester %><%= p.department ? ' · ' + p.department : '' %></small></li><% }) %></ul>
 </section>
 <% } %>
 
 <% pendingRating.forEach(r => { %>
-  <div class="flash warning">⭐ <a href="/tickets/<%= r.id %>"><%= code(r.id) %> · <%= r.title %></a> çözüldü. Sorununuz giderildiyse lütfen onaylayıp değerlendirin.</div>
+  <div class="flash warning">⭐ <a href="/tickets/<%= r.id %>"><%= code(r.id) %> · <%= r.title %></a> <%= __('çözüldü. Sorununuz giderildiyse lütfen onaylayıp değerlendirin.') %></div>
 <% }) %>
 
 <% if (!isIT && myAssets.length) { %>
 <section class="card my-assets">
-  <h2>Zimmetimdeki cihazlar</h2>
+  <h2><%= __('Zimmetimdeki cihazlar') %></h2>
   <div class="my-assets-grid">
     <% myAssets.forEach(a => { %>
       <div class="my-asset"><b><%= a.name %></b><small><%= a.type %> · <span class="mono"><%= a.asset_tag %></span><%= a.serial_number ? ' · SN ' + a.serial_number : '' %></small></div>
@@ -42,94 +42,94 @@
 </section>
 <% } %>
 
-<section class="stats <%= isIT ? 'six' : 'five' %>" aria-label="Özet">
+<section class="stats <%= isIT ? 'six' : 'five' %>" aria-label="<%= __('Özet') %>">
   <a class="stat s-acik" href="/?status=<%= encodeURIComponent('Açık') %>">
     <i class="stat-ic"><svg class="ic" viewBox="0 0 24 24"><path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.5 5h13L22 12v6a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2v-6z"/></svg></i>
-    <span><b><%= stats['Açık'] %></b>Açık</span>
+    <span><b><%= stats['Açık'] %></b><%= __('Açık') %></span>
   </a>
   <a class="stat s-islemde" href="/?status=<%= encodeURIComponent('İşlemde') %>">
     <i class="stat-ic"><svg class="ic" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></i>
-    <span><b><%= stats['İşlemde'] %></b>İşlemde</span>
+    <span><b><%= stats['İşlemde'] %></b><%= __('İşlemde') %></span>
   </a>
   <a class="stat s-bekleniyor" href="/?status=<%= encodeURIComponent('Bilgi Bekleniyor') %>">
     <i class="stat-ic"><svg class="ic" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.1 9a3 3 0 0 1 5.8 1c0 2-3 3-3 3M12 17h.01"/></svg></i>
-    <span><b><%= stats['Bilgi Bekleniyor'] %></b>Bilgi bekleniyor</span>
+    <span><b><%= stats['Bilgi Bekleniyor'] %></b><%= __('Bilgi bekleniyor') %></span>
   </a>
   <a class="stat s-cozuldu" href="/?status=<%= encodeURIComponent('Çözüldü') %>">
     <i class="stat-ic"><svg class="ic" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/></svg></i>
-    <span><b><%= stats['Çözüldü'] %></b>Çözüldü</span>
+    <span><b><%= stats['Çözüldü'] %></b><%= __('Çözüldü') %></span>
   </a>
   <a class="stat s-acil" href="/?priority=Acil">
     <i class="stat-ic"><svg class="ic" viewBox="0 0 24 24"><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4M12 17h.01"/></svg></i>
-    <span><b><%= urgent %></b>Çözülmemiş acil</span>
+    <span><b><%= urgent %></b><%= __('Çözülmemiş acil') %></span>
   </a>
   <% if (isIT) { %>
   <a class="stat s-atanmamis" href="/?assignee=none">
     <i class="stat-ic"><svg class="ic" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-7 8-7s8 3 8 7"/></svg></i>
-    <span><b><%= unassigned %></b>Atanmamış</span>
+    <span><b><%= unassigned %></b><%= __('Atanmamış') %></span>
   </a>
   <% } %>
 </section>
 
 <form class="filters" method="get" action="/">
-  <input type="search" name="q" value="<%= f.q %>" placeholder="Talep no (TM-0012), konu veya talep sahibi" aria-label="Ara">
-  <select name="status" aria-label="Durum">
-    <option value="">Tüm durumlar</option>
-    <% STATUSES.forEach(s => { %><option <%= f.status === s ? 'selected' : '' %>><%= s %></option><% }) %>
+  <input type="search" name="q" value="<%= f.q %>" placeholder="<%= __('Talep no (TM-0012), konu veya talep sahibi') %>" aria-label="<%= __('Ara') %>">
+  <select name="status" aria-label="<%= __('Durum') %>">
+    <option value=""><%= __('Tüm durumlar') %></option>
+    <% STATUSES.forEach(s => { %><option value="<%= s %>" <%= f.status === s ? 'selected' : '' %>><%= __(s) %></option><% }) %>
   </select>
-  <select name="priority" aria-label="Öncelik">
-    <option value="">Tüm öncelikler</option>
-    <% PRIORITIES.forEach(s => { %><option <%= f.priority === s ? 'selected' : '' %>><%= s %></option><% }) %>
+  <select name="priority" aria-label="<%= __('Öncelik') %>">
+    <option value=""><%= __('Tüm öncelikler') %></option>
+    <% PRIORITIES.forEach(s => { %><option value="<%= s %>" <%= f.priority === s ? 'selected' : '' %>><%= __(s) %></option><% }) %>
   </select>
-  <select name="category" aria-label="Kategori">
-    <option value="">Tüm kategoriler</option>
+  <select name="category" aria-label="<%= __('Kategori') %>">
+    <option value=""><%= __('Tüm kategoriler') %></option>
     <% CATEGORIES.forEach(s => { %><option <%= f.category === s ? 'selected' : '' %>><%= s %></option><% }) %>
   </select>
   <% if (isIT) { %>
-  <select name="assignee" aria-label="Sorumlu">
-    <option value="">Tüm sorumlular</option>
-    <option value="none" <%= f.assignee === 'none' ? 'selected' : '' %>>Atanmamış</option>
+  <select name="assignee" aria-label="<%= __('Sorumlu') %>">
+    <option value=""><%= __('Tüm sorumlular') %></option>
+    <option value="none" <%= f.assignee === 'none' ? 'selected' : '' %>><%= __('Atanmamış') %></option>
     <% agents.forEach(a => { %><option value="<%= a.id %>" <%= String(a.id) === f.assignee ? 'selected' : '' %>><%= a.name %></option><% }) %>
   </select>
   <% } %>
-  <select name="sort" aria-label="Sıralama">
-    <option value="newest" <%= f.sort === 'newest' ? 'selected' : '' %>>En yeni önce</option>
-    <option value="priority" <%= f.sort === 'priority' ? 'selected' : '' %>>Önceliğe göre</option>
+  <select name="sort" aria-label="<%= __('Sıralama') %>">
+    <option value="newest" <%= f.sort === 'newest' ? 'selected' : '' %>><%= __('En yeni önce') %></option>
+    <option value="priority" <%= f.sort === 'priority' ? 'selected' : '' %>><%= __('Önceliğe göre') %></option>
   </select>
-  <button class="btn" type="submit">Filtrele</button>
-  <a class="btn ghost" href="/search">Gelişmiş arama</a>
-  <% if (filtered) { %><a class="btn ghost" href="/">Temizle</a><% } %>
+  <button class="btn" type="submit"><%= __('Filtrele') %></button>
+  <a class="btn ghost" href="/search"><%= __('Gelişmiş arama') %></a>
+  <% if (filtered) { %><a class="btn ghost" href="/"><%= __('Temizle') %></a><% } %>
 </form>
 
 <% if (!tickets.length) { %>
   <div class="empty">
     <% if (filtered) { %>
-      <p>Bu filtrelere uyan talep yok.</p>
-      <a class="btn" href="/">Filtreleri temizle</a>
+      <p><%= __('Bu filtrelere uyan talep yok.') %></p>
+      <a class="btn" href="/"><%= __('Filtreleri temizle') %></a>
     <% } else { %>
-      <p>Henüz talep yok. İlk talebi oluşturarak başlayın.</p>
-      <a class="btn primary" href="/tickets/new">Yeni talep</a>
+      <p><%= __('Henüz talep yok. İlk talebi oluşturarak başlayın.') %></p>
+      <a class="btn primary" href="/tickets/new"><%= __('Yeni talep') %></a>
     <% } %>
   </div>
 <% } else { %>
 <table class="tickets">
   <thead>
-    <tr><th>No</th><th>Konu</th><th>Kategori</th><th>Öncelik</th><th>Durum</th><th>Sorumlu</th><th>Tarih</th></tr>
+    <tr><th><%= __('No') %></th><th><%= __('Konu') %></th><th><%= __('Kategori') %></th><th><%= __('Öncelik') %></th><th><%= __('Durum') %></th><th><%= __('Sorumlu') %></th><th><%= __('Tarih') %></th></tr>
   </thead>
   <tbody>
   <% tickets.forEach(t => { %>
     <tr class="p-<%= slug(t.priority) %>">
-      <td data-label="No" class="mono"><%= code(t.id) %></td>
-      <td data-label="Konu" class="subject"><a href="/tickets/<%= t.id %>"><%= t.title %></a><small><%= t.requester %><%= t.location ? ' · ' + t.location : '' %></small></td>
-      <td data-label="Kategori"><%= t.category %></td>
-      <td data-label="Öncelik"><span class="tag pr-<%= slug(t.priority) %>"><i class="dot"></i><%= t.priority %></span></td>
-      <td data-label="Durum"><span class="tag st-<%= slug(t.status) %>"><i class="dot"></i><%= t.status %></span><% if (t.approval_status === 'pending') { %> <span class="chip">✋ Onay</span><% } %></td>
-      <td data-label="Sorumlu"><% if (t.assignee_name) { %><span class="who"><i class="av"><%= initials(t.assignee_name) %></i><%= t.assignee_name %></span><% } else { %><span class="muted">Atanmadı</span><% } %></td>
-      <td data-label="Tarih"><%= fmtDate(t.created_at) %></td>
+      <td data-label="<%= __('No') %>" class="mono"><%= code(t.id) %></td>
+      <td data-label="<%= __('Konu') %>" class="subject"><a href="/tickets/<%= t.id %>"><%= t.title %></a><small><%= t.requester %><%= t.location ? ' · ' + t.location : '' %></small></td>
+      <td data-label="<%= __('Kategori') %>"><%= t.category %></td>
+      <td data-label="<%= __('Öncelik') %>"><span class="tag pr-<%= slug(t.priority) %>"><i class="dot"></i><%= __(t.priority) %></span></td>
+      <td data-label="<%= __('Durum') %>"><span class="tag st-<%= slug(t.status) %>"><i class="dot"></i><%= __(t.status) %></span><% if (t.approval_status === 'pending') { %> <span class="chip"><%= __('✋ Onay') %></span><% } %></td>
+      <td data-label="<%= __('Sorumlu') %>"><% if (t.assignee_name) { %><span class="who"><i class="av"><%= initials(t.assignee_name) %></i><%= t.assignee_name %></span><% } else { %><span class="muted"><%= __('Atanmadı') %></span><% } %></td>
+      <td data-label="<%= __('Tarih') %>"><%= fmtDate(t.created_at) %></td>
     </tr>
   <% }) %>
   </tbody>
 </table>
-<p class="count"><%= tickets.length %> talep gösteriliyor</p>
+<p class="count"><%= tickets.length %> <%= __('talep gösteriliyor') %></p>
 <% } %>
 <%- include('partials/footer') %>

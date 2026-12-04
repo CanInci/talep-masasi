@@ -10,82 +10,85 @@
   </div>
 </div>
 
-<% if (msg) { %><div class="flash" role="status"><%= msg %></div><% } %>
-<% if (query.err) { %><div class="flash error" role="alert"><%= query.err %></div><% } %>
+<% if (msg) { %><div class="flash" role="status"><%= __(msg) %></div><% } %>
+<% if (query.err) { %><div class="flash error" role="alert"><%= __(query.err) %></div><% } %>
 
 <div class="profile-layout">
   <div class="detail-main">
     <section class="card">
-      <h2>İletişim bilgileri</h2>
+      <h2><%= __('İletişim bilgileri') %></h2>
       <form class="form" method="post" action="/profile">
-        <label class="field"><span>E-posta</span>
-          <input type="email" name="email" maxlength="120" value="<%= u.email || '' %>" placeholder="ad.soyad@troy.com.tr">
-          <small class="muted">Bu adresten destek adresine yazdığınız e-postalar otomatik talep olur.</small>
+        <label class="field"><span><%= __('E-posta') %></span>
+          <input type="email" name="email" maxlength="120" value="<%= u.email || '' %>" placeholder="<%= __('ad.soyad@troy.com.tr') %>">
+          <small class="muted"><%= __('Bu adresten destek adresine yazdığınız e-postalar otomatik talep olur.') %></small>
         </label>
-        <label class="field"><span>Telefon</span>
-          <input name="phone" maxlength="30" value="<%= u.phone || '' %>" placeholder="05xx xxx xx xx">
+        <label class="field"><span><%= __('Telefon') %></span>
+          <input name="phone" maxlength="30" value="<%= u.phone || '' %>" placeholder="<%= __('05xx xxx xx xx') %>">
         </label>
-        <label class="field"><span>Mağaza / lokasyon</span>
+        <label class="field"><span><%= __('AnyDesk kodu') %> <small>(<a href="/kb/anydesk-kurulum-ve-kod-paylasma" target="_blank"><%= __('nasıl bulunur?') %></a>)</small></span>
+          <input name="remote_id" maxlength="40" inputmode="numeric" value="<%= u.remote_id || '' %>" placeholder="123 456 789">
+          <small class="muted"><%= __('Kaydederseniz yeni taleplerinizde otomatik dolar; IT tek tıkla bağlanır.') %></small>
+        </label>
+        <label class="field"><span><%= __('Mağaza / lokasyon') %></span>
           <select name="location" id="profileLoc" data-selected="<%= u.location || '' %>"><option value="">—</option></select>
         </label>
-        <div class="actions"><button class="btn primary" type="submit">Kaydet</button></div>
+        <div class="actions"><button class="btn primary" type="submit"><%= __('Kaydet') %></button></div>
       </form>
     </section>
 
     <section class="card" id="password">
-      <h2>Parola değiştir</h2>
-      <% if (query.pwerr) { %><div class="flash error" role="alert"><%= query.pwerr %></div><% } %>
+      <h2><%= __('Parola değiştir') %></h2>
+      <% if (query.pwerr) { %><div class="flash error" role="alert"><%= __(query.pwerr) %></div><% } %>
       <form class="form" method="post" action="/profile/password" autocomplete="off">
-        <label class="field"><span>Mevcut parola</span><input type="password" name="current" required autocomplete="current-password"></label>
-        <label class="field"><span>Yeni parola <small>(en az 8 karakter)</small></span><input type="password" name="password" minlength="8" required autocomplete="new-password"></label>
-        <label class="field"><span>Yeni parola (tekrar)</span><input type="password" name="password2" minlength="8" required autocomplete="new-password"></label>
-        <div class="actions"><button class="btn primary" type="submit">Parolayı değiştir</button></div>
+        <label class="field"><span><%= __('Mevcut parola') %></span><input type="password" name="current" required autocomplete="current-password"></label>
+        <label class="field"><span><%= __('Yeni parola') %> <small><%= __('(en az 8 karakter)') %></small></span><input type="password" name="password" minlength="8" required autocomplete="new-password"></label>
+        <label class="field"><span><%= __('Yeni parola (tekrar)') %></span><input type="password" name="password2" minlength="8" required autocomplete="new-password"></label>
+        <div class="actions"><button class="btn primary" type="submit"><%= __('Parolayı değiştir') %></button></div>
       </form>
     </section>
 
     <section class="card" id="tfa">
-      <h2>İki adımlı doğrulama (2FA)</h2>
-      <% if (query.tfaerr) { %><div class="flash error" role="alert"><%= query.tfaerr %></div><% } %>
+      <h2><%= __('İki adımlı doğrulama (2FA)') %></h2>
+      <% if (query.tfaerr) { %><div class="flash error" role="alert"><%= __(query.tfaerr) %></div><% } %>
       <% if (u.totp_enabled) { %>
-        <p>✅ <b>Açık.</b> Girişte parolanın yanında Authenticator uygulamasındaki kod da istenir.</p>
+        <p>✅ <b><%= __('Açık.') %></b> <%= __('Girişte parolanın yanında Authenticator uygulamasındaki kod da istenir.') %></p>
         <form method="post" action="/profile/2fa/disable" class="form inline-form">
-          <input type="password" name="password" placeholder="Parolanız" required autocomplete="current-password">
-          <button class="btn danger" type="submit">Kapat</button>
+          <input type="password" name="password" placeholder="<%= __('Parolanız') %>" required autocomplete="current-password">
+          <button class="btn danger" type="submit"><%= __('Kapat') %></button>
         </form>
       <% } else if (totpQr) { %>
         <ol class="tfa-steps">
-          <li>Telefonunuza <b>Microsoft Authenticator</b> veya <b>Google Authenticator</b> kurun.</li>
-          <li>Uygulamada "Hesap ekle" → QR kodu okutun.</li>
-          <li>Uygulamanın gösterdiği 6 haneli kodu girin.</li>
+          <li><%= __('Telefonunuza') %> <b><%= __('Microsoft Authenticator') %></b> <%= __('veya') %> <b><%= __('Google Authenticator') %></b> <%= __('kurun.') %></li>
+          <li><%= __('Uygulamada "Hesap ekle" → QR kodu okutun.') %></li>
+          <li><%= __('Uygulamanın gösterdiği 6 haneli kodu girin.') %></li>
         </ol>
         <div class="tfa-setup">
           <img src="<%= totpQr %>" alt="2FA QR kodu" width="180" height="180">
           <div>
-            <p class="muted" style="font-size:.85rem">QR okutamıyorsanız anahtar:</p>
+            <p class="muted" style="font-size:.85rem"><%= __('QR okutamıyorsanız anahtar:') %></p>
             <p class="mono" style="font-size:.95rem;word-break:break-all"><%= totpKey %></p>
             <form method="post" action="/profile/2fa/enable" class="form inline-form">
               <input name="code" inputmode="numeric" maxlength="7" placeholder="123456" required autocomplete="one-time-code">
-              <button class="btn primary" type="submit">Etkinleştir</button>
+              <button class="btn primary" type="submit"><%= __('Etkinleştir') %></button>
             </form>
           </div>
         </div>
       <% } else { %>
-        <p class="muted">Hesabınızı parolaya ek olarak telefonunuzdaki kodla koruyun. IT ve yönetici hesapları için önerilir.</p>
-        <form method="post" action="/profile/2fa/setup"><button class="btn" type="submit">🔐 2FA'yı kur</button></form>
+        <p class="muted"><%= __('Hesabınızı parolaya ek olarak telefonunuzdaki kodla koruyun. IT ve yönetici hesapları için önerilir.') %></p>
+        <form method="post" action="/profile/2fa/setup"><button class="btn" type="submit"><%= __('🔐 2FA\'yı kur') %></button></form>
       <% } %>
     </section>
 
     <section class="card" id="pushCard">
-      <h2>Telefon bildirimleri</h2>
+      <h2><%= __('Telefon bildirimleri') %></h2>
       <% if (!pushEnabled) { %>
-        <p class="muted">Anlık bildirimler sunucuda henüz ayarlanmadı (VAPID anahtarları). Sistem yöneticisine başvurun.</p>
+        <p class="muted"><%= __('Anlık bildirimler sunucuda henüz ayarlanmadı (VAPID anahtarları). Sistem yöneticisine başvurun.') %></p>
       <% } else { %>
-        <p class="muted">Yeni mesaj, atama ve SLA uyarıları uygulama kapalıyken de telefonunuza / bilgisayarınıza gelsin.
-          Telefonda önce tarayıcı menüsünden <b>Ana ekrana ekle</b> deyin (iPhone'da zorunlu).</p>
+        <p class="muted"><%= __('Yeni mesaj, atama ve SLA uyarıları uygulama kapalıyken de telefonunuza / bilgisayarınıza gelsin. Telefonda önce tarayıcı menüsünden') %> <b><%= __('Ana ekrana ekle') %></b> <%= __('deyin (iPhone\'da zorunlu).') %></p>
         <div class="actions">
-          <button class="btn primary" type="button" id="pushOn">🔔 Bildirimleri aç</button>
-          <button class="btn" type="button" id="pushTest" hidden>Test bildirimi gönder</button>
-          <button class="btn ghost" type="button" id="pushOff" hidden>Kapat</button>
+          <button class="btn primary" type="button" id="pushOn"><%= __('🔔 Bildirimleri aç') %></button>
+          <button class="btn" type="button" id="pushTest" hidden><%= __('Test bildirimi gönder') %></button>
+          <button class="btn ghost" type="button" id="pushOff" hidden><%= __('Kapat') %></button>
         </div>
         <p class="muted" id="pushState" style="font-size:.85rem"></p>
       <% } %>
@@ -94,26 +97,26 @@
 
   <div class="detail-sidebar">
     <section class="card">
-      <h2>Hesap</h2>
+      <h2><%= __('Hesap') %></h2>
       <dl class="profile-facts">
-        <dt>Kullanıcı adı</dt><dd class="mono"><%= u.username %></dd>
-        <dt>Departman</dt><dd><%= u.department || '—' %></dd>
-        <dt>Lokasyon</dt><dd><%= u.location || '—' %></dd>
-        <dt>Rol</dt><dd><%= ROLES[u.role] %></dd>
-        <dt>Talepler</dt><dd><%= stats.total %> toplam · <%= stats.open %> açık</dd>
-        <dt>Son giriş</dt><dd><%= u.last_login ? fmtDate(u.last_login) : '—' %></dd>
+        <dt><%= __('Kullanıcı adı') %></dt><dd class="mono"><%= u.username %></dd>
+        <dt><%= __('Departman') %></dt><dd><%= u.department || '—' %></dd>
+        <dt><%= __('Lokasyon') %></dt><dd><%= u.location || '—' %></dd>
+        <dt><%= __('Rol') %></dt><dd><%= ROLES[u.role] %></dd>
+        <dt><%= __('Talepler') %></dt><dd><%= stats.total %> toplam · <%= stats.open %> açık</dd>
+        <dt><%= __('Son giriş') %></dt><dd><%= u.last_login ? fmtDate(u.last_login) : '—' %></dd>
       </dl>
-      <p class="muted" style="margin-top:1rem;font-size:.85rem">Ad, unvan ve departman değişikliği için sistem yöneticisine başvurun.</p>
+      <p class="muted" style="margin-top:1rem;font-size:.85rem"><%= __('Ad, unvan ve departman değişikliği için sistem yöneticisine başvurun.') %></p>
     </section>
     <section class="card">
-      <h2>Zimmetimdeki cihazlar</h2>
-      <% if (!myAssets.length) { %><p class="muted">Üzerinize zimmetli cihaz yok.</p><% } else { %>
+      <h2><%= __('Zimmetimdeki cihazlar') %></h2>
+      <% if (!myAssets.length) { %><p class="muted"><%= __('Üzerinize zimmetli cihaz yok.') %></p><% } else { %>
         <ul class="asset-list"><% myAssets.forEach(a => { %><li><b><%= a.name %></b><small><%= a.type %> · <span class="mono"><%= a.asset_tag %></span><%= a.serial_number ? ' · SN ' + a.serial_number : '' %></small></li><% }) %></ul>
       <% } %>
     </section>
     <% if (licenses.length) { %>
     <section class="card">
-      <h2>Lisanslarım</h2>
+      <h2><%= __('Lisanslarım') %></h2>
       <ul class="asset-list"><% licenses.forEach(l => { %><li><b><%= l.name %></b><small><%= l.vendor || '' %><%= l.expires_at ? ' · ' + new Date(l.expires_at).toLocaleDateString('tr-TR') + "'e kadar" : '' %></small></li><% }) %></ul>
     </section>
     <% } %>

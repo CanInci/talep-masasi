@@ -261,6 +261,45 @@
 })();
 </script>
 
+<section class="card" id="satReport" style="margin-top:1.3rem">
+  <div class="report-head"><h2 style="margin:0">Memnuniyet analizi · <span id="satLabel"></span></h2></div>
+  <div class="sat-kpis" id="satKpis"></div>
+  <div class="report-cols">
+    <div><h3 style="font-size:.95rem">Puan dağılımı</h3><div id="satDist"></div></div>
+    <div><h3 style="font-size:.95rem">Düşük puanların nedenleri</h3><div id="satReasons"></div></div>
+  </div>
+  <div class="report-cols">
+    <div><h3 style="font-size:.95rem">En düşük ortalamalı kategoriler</h3><div id="satCats"></div></div>
+    <div><h3 style="font-size:.95rem">Son düşük puanlar (1–2 ★)</h3><ul class="kb-related" id="satLows"></ul></div>
+  </div>
+</section>
+<script>
+(function () {
+  const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const bars = (list, key, color, val) => {
+    if (!list.length) return '<p class="muted">Veri yok</p>';
+    const max = Math.max(...list.map(x => Number(val ? x[val] : x.n)));
+    return list.map(x => `<div class="hbar"><span>${esc(x[key])}</span><div class="track"><i style="width:${Number(val ? x[val] : x.n) / max * 100}%;background:${color}"></i></div><b>${val ? x[val] : x.n}</b></div>`).join('');
+  };
+  const input = document.getElementById('repMonth');
+  async function load() {
+    const d = await fetch('/api/reports/satisfaction?month=' + encodeURIComponent(input ? input.value : '')).then(r => r.json());
+    document.getElementById('satLabel').textContent = d.label;
+    const s = d.summary;
+    document.getElementById('satKpis').innerHTML = `<div class="kpi"><span>Ortalama</span><b>${s.avg ? '★ ' + s.avg : '—'}</b></div>
+      <div class="kpi"><span>Değerlendirme</span><b>${s.n}</b></div><div class="kpi ${s.low ? 'warning' : ''}"><span>Düşük puan (1–2)</span><b>${s.low}</b></div>`;
+    const dist = [5, 4, 3, 2, 1].map(r => ({ label: '★'.repeat(r), n: (d.dist.find(x => x.rating === r) || { n: 0 }).n }));
+    document.getElementById('satDist').innerHTML = dist.some(x => x.n) ? bars(dist, 'label', '#ffb400') : '<p class="muted">Veri yok</p>';
+    document.getElementById('satReasons').innerHTML = bars(d.reasons, 'reason', '#c0392b');
+    document.getElementById('satCats').innerHTML = bars(d.byCat, 'name', '#046eda', 'avg');
+    document.getElementById('satLows').innerHTML = d.lows.map(l => `<li><a href="/tickets/${l.id}">TM-${String(l.id).padStart(4, '0')} · ${esc(l.title)}</a>
+      <small class="muted" style="display:block">${'★'.repeat(l.rating)} · ${esc(l.reason || 'neden yok')} · ${esc(l.assignee || 'atanmamış')}${l.feedback ? ' · “' + esc(l.feedback) + '”' : ''}</small></li>`).join('') || '<li class="muted">Bu ay düşük puan yok 🎉</li>';
+  }
+  if (input) input.addEventListener('change', load);
+  load();
+})();
+</script>
+
 <style>
 .dash-head .head-actions { display: flex; gap: .5rem; align-items: center; }
 #dateRange { width: auto; }

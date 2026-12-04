@@ -2,6 +2,7 @@ const path = require('path');
 const fs = require('fs');
 const crypto = require('crypto');
 const express = require('express');
+const i18n = require('./lib/i18n');
 const auth = require('./auth');
 const { acceptFiles, saveFiles } = require('./middleware/upload');
 const sla = require('./lib/sla');
@@ -12,6 +13,7 @@ const kb = require('./lib/knowledge-base');
 const markdown = require('./lib/markdown');
 const push = require('./lib/push');
 const features2 = require('./routes/features2');
+const features3 = require('./routes/features3');
 
 const STATUSES = ['Açık', 'İşlemde', 'Bilgi Bekleniyor', 'Çözüldü'];
 const PRIORITIES = ['Düşük', 'Orta', 'Yüksek', 'Acil'];
@@ -88,6 +90,8 @@ function createApp(pool, opts = {}) {
 
   app.locals.demo = opts.demo !== undefined ? opts.demo : (process.env.SHOW_DEMO_ACCOUNTS === 'true' ? buildDemo() : []);
   app.locals.workStatus = workStatus;
+  app.locals.lang = 'tr';
+  app.locals.__ = i18n.translator('tr');
   app.locals.STATUSES = STATUSES;
   app.locals.PRIORITIES = PRIORITIES;
   app.locals.TEAMS = TEAMS;
@@ -121,7 +125,7 @@ function createApp(pool, opts = {}) {
     const payload = auth.unsign(auth.parseCookies(req.headers.cookie).sid, secret);
     if (payload && payload.uid && !payload.stage && !payload.state) {
       const r = await pool.query(
-        'SELECT id, username, full_name, role, title, department, location, COALESCE(is_active, TRUE) AS is_active FROM users WHERE id = $1',
+        'SELECT id, username, full_name, role, title, department, location, lang, COALESCE(is_active, TRUE) AS is_active FROM users WHERE id = $1',
         [payload.uid]);
       req.user = r.rows[0] && r.rows[0].is_active ? r.rows[0] : null;
     }
@@ -135,7 +139,24 @@ function createApp(pool, opts = {}) {
     res.locals.isStaff = isStaff(req.user);
     res.locals.isAdmin = isAdmin(req.user);
     res.locals.isManager = Boolean(req.user && req.user.role === 'manager');
+    const cookieLang = auth.parseCookies(req.headers.cookie).lang;
+    const lang = cookieLang || (req.user && req.user.lang);
+    req.lang = res.locals.lang = i18n.LANGS.includes(lang) ? lang : 'tr';
+    req.__ = res.locals.__ = i18n.translator(req.lang);
+    if (req.lang === 'en') res.locals.fmtDate = d => d ? new Date(d).toLocaleString('en-GB', {
+      day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Istanbul' }) : '—';
     next();
+  }));
+
+  // ---- Dil seçimi (Türkçe / English) ----
+  app.get('/lang/:code', wrap(async (req, res) => {
+    const code = i18n.LANGS.includes(req.params.code) ? req.params.code : 'tr';
+    res.cookie('lang', code, { sameSite: 'lax', secure: req.secure, maxAge: 365 * 24 * 3600 * 1000, path: '/' });
+    if (req.user) await pool.query('UPDATE users SET lang = $1 WHERE id = $2', [code, req.user.id]);
+    let back = '/';
+    try { const u = new URL(req.get('referer') || '/', 'http://x'); back = (u.pathname + u.search) || '/'; } catch (e) { /* yok say */ }
+    if (!back.startsWith('/') || back.startsWith('//') || back.startsWith('/lang/')) back = '/';
+    res.redirect(back);
   }));
 
   // ---- Giriş / çıkış (herkese açık) ----
@@ -509,9 +530,10 @@ function createApp(pool, opts = {}) {
     Monitor: ['Donanım', 'Monitör'], Network: ['Ağ/İnternet', null], 'Barkod Okuyucu': ['Donanım', null] };
   app.get('/tickets/new', wrap(async (req, res) => {
     const t = { priority: 'Orta', location: req.user.location || '' };
+    if (!isAgent(req.user)) t.remote_id = ((await pool.query('SELECT remote_id FROM users WHERE id = $1', [req.user.id])).rows[0] || {}).remote_id || '';
     let mine = await myAssets(req.user.id), preAsset = null;
     if (/^\d+$/.test(req.query.asset || '')) {
-      const a = (await pool.query('SELECT id, asset_tag, name, type, serial_number, location, assigned_to FROM assets WHERE id = $1', [req.query.asset])).rows[0];
+      const a = (await pool.query('SELECT id, asset_tag, name, type, serial_number, location, assigned_to, remote_id FROM assets WHERE id = $1', [req.query.asset])).rows[0];
       if (a && (isAgent(req.user) || a.assigned_to === req.user.id || a.location === req.user.location)) {
         preAsset = a.id;
         if (!mine.some(m => m.id === a.id)) mine = [a, ...mine];
@@ -523,17 +545,22 @@ function createApp(pool, opts = {}) {
           if (main) { t.category_id = main.id; t.subcategory_id = sub ? sub.id : null; }
         }
         t.title = `${a.name} (${a.asset_tag}) arızası`;
+        if (a.remote_id) t.remote_id = a.remote_id;
       }
     }
-    res.render('form', { mode: 'new', t, errors: {}, myAssets: mine, preAsset, people: await peopleList(req.user) });
+    const incidents = (await pool.query(`SELECT title, location FROM incidents WHERE status = 'active' AND (location IS NULL OR location = $1)`, [t.location || ''])).rows;
+    res.render('form', { mode: 'new', t, errors: {}, myAssets: mine, preAsset, incidents, people: await peopleList(req.user) });
   }));
 
   app.post('/tickets', acceptFiles(), wrap(async (req, res) => {
     const cats = await categoryTree();
     const { data, errors } = validate(req.body, req.user, cats);
     if (req.uploadError) errors.attachments = req.uploadError;
+    const remoteId = features3.cleanRemoteId(req.body.remote_id);
+    if (remoteId === undefined) errors.remote_id = 'AnyDesk kodu 9-10 haneli sayı olmalı (örn. 123 456 789).';
     if (Object.keys(errors).length) {
       if (wantsJson(req)) return res.status(400).json({ errors });
+      data.remote_id = clean(req.body.remote_id, 40);
       return res.status(400).render('form', { mode: 'new', t: data, errors, myAssets: await myAssets(req.user.id), preAsset: null, people: await peopleList(req.user) });
     }
     // IT başkası adına açıyorsa departman/lokasyon o kişiden alınır
@@ -541,12 +568,14 @@ function createApp(pool, opts = {}) {
       ? (await pool.query('SELECT id, department, location FROM users WHERE full_name = $1 LIMIT 1', [data.requester])).rows[0] : null;
     const r = await pool.query(
       `INSERT INTO tickets (title, category, category_id, subcategory_id, priority, description, requester,
-         created_by, department, location, custom_fields)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) RETURNING *`,
+         created_by, department, location, custom_fields, remote_id)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12) RETURNING *`,
       [data.title, data.category, data.category_id, data.subcategory_id, data.priority, data.description, data.requester,
         req.user.id, (onBehalf && onBehalf.department) || req.user.department || null, data.location || (onBehalf && onBehalf.location) || null,
-        Object.keys(data.custom_fields).length ? JSON.stringify(data.custom_fields) : null]);
+        Object.keys(data.custom_fields).length ? JSON.stringify(data.custom_fields) : null, remoteId]);
     const t = r.rows[0];
+    // Kişi profilindeki AnyDesk kodunu hatırla
+    if (remoteId && !isAgent(req.user)) pool.query('UPDATE users SET remote_id = $1 WHERE id = $2 AND remote_id IS DISTINCT FROM $1', [remoteId, req.user.id]).catch(() => {});
     const files = await saveFiles(pool, req.files, { ticketId: t.id, userId: req.user.id });
     // Kullanıcının zimmetindeki ilgili cihaz talebe bağlanır
     if (/^\d+$/.test(req.body.asset_id || '')) {
@@ -554,6 +583,7 @@ function createApp(pool, opts = {}) {
       if (a.rows[0]) {
         await pool.query('INSERT INTO asset_tickets (asset_id, ticket_id) VALUES ($1,$2)', [a.rows[0].id, t.id]);
         log(req, t.id, 'Cihaz bağlandı', null, a.rows[0].asset_tag);
+        if (!remoteId) await pool.query('UPDATE tickets SET remote_id = (SELECT remote_id FROM assets WHERE id = $1) WHERE id = $2', [a.rows[0].id, t.id]);
       }
     }
     await sla.setSLATargets(pool, t.id);
@@ -562,6 +592,8 @@ function createApp(pool, opts = {}) {
     const flow = await features2.afterCreate({ pool, note, log, notify, fire }, req, t,
       { templateId: /^\d+$/.test(req.body.template_id || '') ? Number(req.body.template_id) : null });
     if (files.length) log(req, t.id, 'Dosya eklendi', null, files.map(f => f.original_name).join(', '));
+    // Etkin bir olayla (bilinen sorun) eşleşiyorsa ana talebe bağla
+    if (!flow.pending) await features3.matchIncident({ pool, note, notify }, req, { ...t, location: t.location || data.location });
     if (!flow.pending) {
       await notify(await itUserIds(), t.id, `${data.priority === 'Acil' ? '🚨 ' : ''}Yeni talep: ${app.locals.code(t.id)} · ${data.title}`, req.user.id);
       fire(t, 'ticket_created');
@@ -613,8 +645,25 @@ function createApp(pool, opts = {}) {
       WHERE k.ticket_id = $1 ORDER BY k.sort_order, k.id`, [t.id])).rows;
     const canApprove = t.approval_status === 'pending' && (req.user.role === 'admin' || (req.user.role === 'manager' && req.user.department === t.department));
     const approver = t.approver_id ? (await pool.query('SELECT full_name FROM users WHERE id = $1', [t.approver_id])).rows[0] : null;
+    // AnyDesk: talepteki kod yoksa talep sahibinin profilindeki veya bağlı cihazdaki kod gösterilir
+    let remote = t.remote_id ? { id: t.remote_id, from: req.__('Bu talep') } : null;
+    if (!remote) {
+      const rr = (await pool.query(`SELECT remote_id FROM users WHERE (id = $1 OR full_name = $2) AND remote_id IS NOT NULL LIMIT 1`, [t.created_by || 0, t.requester])).rows[0];
+      if (rr) remote = { id: rr.remote_id, from: req.__('Talep sahibinin profili') };
+    }
+    if (!remote) {
+      const ar = (await pool.query(`SELECT a.remote_id, a.asset_tag FROM asset_tickets at JOIN assets a ON a.id = at.asset_id WHERE at.ticket_id = $1 AND a.remote_id IS NOT NULL LIMIT 1`, [t.id])).rows[0];
+      if (ar) remote = { id: ar.remote_id, from: req.__('Zimmetli cihaz') + ' ' + ar.asset_tag };
+    }
+    const sessions = agent ? (await pool.query(`SELECT r.*, u.full_name FROM remote_sessions r LEFT JOIN users u ON u.id = r.user_id
+      WHERE r.ticket_id = $1 ORDER BY r.id DESC LIMIT 10`, [t.id])).rows : [];
+    const mySession = sessions.find(x => !x.ended_at && x.user_id === req.user.id) || null;
+    const incident = (await pool.query(`SELECT * FROM incidents WHERE master_ticket_id = $1 ORDER BY id DESC LIMIT 1`, [t.id])).rows[0] || null;
+    const incidentLinked = incident ? Number((await pool.query('SELECT COUNT(*) AS n FROM tickets WHERE incident_id = $1 AND id <> $2', [incident.id, t.id])).rows[0].n) : 0;
+    const memberOf = t.incident_id && (!incident || incident.id !== t.incident_id) ? (await pool.query('SELECT id, title, status FROM incidents WHERE id = $1', [t.incident_id])).rows[0] : null;
     res.render('detail', {
       t, comments: rows.map(c => shapeMsg(c, req.user, files[c.id])), attachments, survey, parent, children, isRequester, tasks, canApprove, approver,
+      remote, sessions, mySession, incident, incidentLinked, memberOf, lowReasons: features3.LOW_REASONS,
       autoCloseDays: extras.AUTO_CLOSE_DAYS, err: req.query.err || null,
       agents: agent ? await agentsList() : [], ownerAssets, linkedAssets, slaStatus, similar, related,
       allAssets: agent ? (await pool.query(`SELECT id, asset_tag, name FROM assets ORDER BY asset_tag`)).rows : [],
@@ -791,6 +840,7 @@ function createApp(pool, opts = {}) {
       if (a.rows[0] && !dup.rows.length) {
         await pool.query('INSERT INTO asset_tickets (asset_id, ticket_id) VALUES ($1,$2)', [a.rows[0].id, t.id]);
         log(req, t.id, 'Cihaz bağlandı', null, a.rows[0].asset_tag);
+        await pool.query('UPDATE tickets SET remote_id = (SELECT remote_id FROM assets WHERE id = $1) WHERE id = $2 AND remote_id IS NULL', [a.rows[0].id, t.id]);
       }
     }
     res.redirect('/tickets/' + t.id + '?ok=linked');
@@ -851,7 +901,7 @@ function createApp(pool, opts = {}) {
       if (!found) return res.status(404).send('Dosya sunucuda bulunamadı (eski yükleme).');
       data = fs.readFileSync(found);
     }
-    const inline = /^image\/(png|jpe?g|gif|webp)$|^application\/pdf$/.test(a.mime_type || '');
+    const inline = /^image\/(png|jpe?g|gif|webp)$|^application\/pdf$|^(audio|video)\/(webm|mp4|mpeg|ogg|x-m4a|mp3|aac)$/.test(a.mime_type || '');
     res.setHeader('Content-Type', inline ? a.mime_type : 'application/octet-stream');
     res.setHeader('Content-Disposition', `${inline ? 'inline' : 'attachment'}; filename*=UTF-8''${encodeURIComponent(a.original_name)}`);
     res.setHeader('Cache-Control', 'private, max-age=3600');
@@ -940,6 +990,7 @@ function createApp(pool, opts = {}) {
     itUserIds, clean, scope, MESSAGES, clearAnnouncementCache, saveFiles };
   extras.routes(app, extraCtx);
   features2.routes(app, { ...extraCtx, clearOncallCache });
+  features3.routes(app, extraCtx);
   Object.assign(inboundCtx, extraCtx);
 
   // ---- Varlık Yönetimi (yalnızca IT) ----

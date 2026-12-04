@@ -434,3 +434,13 @@ Eski birim hesapları (`it`, `depo`, `muhasebe`, `ik`, `magaza`, `yonetici`, `ad
 | Microsoft 365 ile giriş | Giriş ekranında "Microsoft hesabıyla giriş" | `MS_CLIENT_ID`, `MS_CLIENT_SECRET`, `MS_TENANT_ID`, isteğe bağlı `MS_AUTO_CREATE=true`. Azure'da yönlendirme adresi: `https://<site>/auth/microsoft/callback` |
 | İki adımlı doğrulama | Profilim → 2FA (Authenticator uygulaması) | — |
 | Yedek | Yönetim → Yedek (her gece 03.00, son 7 yedek; elle indirme) | — |
+
+### 4. paket: uzaktan destek, dil, kayıt ve olay yönetimi
+
+- **AnyDesk kodu**: Talep formunda ve profilde AnyDesk kodu alanı (9-10 haneli sayı veya `ad@ad`). Kod profilde hatırlanır, zimmetli cihazda kayıtlıysa oradan da gelir. IT detayda tek tıkla kopyalar veya **🔗 Bağlan** ile AnyDesk'i açar.
+- **"Uzaktan bağlandım" kaydı**: IT oturumu başlatır/bitirir; süre otomatik olarak zaman takibine yazılır, oturum geçmişi talepte görünür.
+- **İngilizce arayüz**: Üst çubuktaki **EN / TR** düğmesi (giriş ekranında da var). Seçim kullanıcıya kaydedilir. Çeviriler `lib/i18n.js` içinde; yeni metin eklemek için Türkçe metni anahtar olarak ekleyin.
+- **Sesli mesaj / ekran kaydı**: Talep formunda ve mesajlarda 🎤 (en fazla 2 dk) ve 🖥️ (masaüstü, en fazla 1 dk) kayıt; dosya sınırı 15 MB. Kayıtlar talepte oynatılır.
+- **Memnuniyet analizi**: 1-2 puan verilirse "neden" sorulur, yöneticilere ve sorumluya bildirim gider. Panelde aylık ortalama, puan dağılımı, neden analizi ve düşük puanlı talepler.
+- **Planlı bakım**: Yönetim → 🔁 Planlı bakım. Haftalık/aylık/3 aylık/yıllık görevler zamanı gelince kontrol listeli talep olarak açılır.
+- **Olay / bilinen sorun**: IT bir talebi "Olay olarak işaretle" der; benzer talepler (son 24 saat ve yeniler) otomatik bağlanır, üst bantta duyuru çıkar, formda uyarı gösterilir. Olay çözülünce bağlı tüm talepler kapanır ve herkese bildirim gider. Liste: **Olaylar** menüsü.

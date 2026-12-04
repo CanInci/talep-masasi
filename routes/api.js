@@ -193,7 +193,8 @@ function createAPIRoutes(pool, ctx) {
     model: str(b.model, 100), serial_number: str(b.serial_number, 100) || null, status: str(b.status, 20) || 'active',
     location: str(b.location || b.location_id, 100) || null, department: str(b.department, 50) || null,
     assigned_to: id(b.assigned_to), purchase_date: b.purchase_date || null, warranty_expiry: b.warranty_expiry || null,
-    notes: str(b.notes, 1000) || null
+    notes: str(b.notes, 1000) || null,
+    remote_id: require('./features3').cleanRemoteId(b.remote_id) || null
   });
   router.get('/assets', requireIT, h(async (req, res) => res.json(await assets.getAllAssets(pool, req.query))));
   router.get('/assets/search', requireIT, h(async (req, res) => res.json(await assets.searchAssets(pool, str(req.query.q, 80)))));
@@ -225,6 +226,7 @@ function createAPIRoutes(pool, ctx) {
     if (!d.asset_tag || !d.name || !d.type) return res.status(400).json({ error: 'Etiket, ad ve tip gerekli' });
     try {
       const a = await assets.createAsset(pool, d);
+      if (d.remote_id) await pool.query('UPDATE assets SET remote_id = $1 WHERE id = $2', [d.remote_id, a.id]);
       if (a.assigned_to) await pool.query('INSERT INTO asset_history (asset_id, to_user, changed_by, note) VALUES ($1,$2,$3,$4)', [a.id, a.assigned_to, req.user.id, 'Yeni zimmet']);
       res.json(a);
     } catch (e) {
@@ -237,9 +239,9 @@ function createAPIRoutes(pool, ctx) {
     const before = (await pool.query('SELECT assigned_to FROM assets WHERE id = $1', [id(req.params.id)])).rows[0];
     const r = await pool.query(
       `UPDATE assets SET asset_tag=$1, name=$2, type=$3, brand=$4, model=$5, serial_number=$6, status=$7, location=$8,
-         department=$9, assigned_to=$10, purchase_date=$11, warranty_expiry=$12, notes=$13, updated_at=NOW() WHERE id=$14 RETURNING *`,
+         department=$9, assigned_to=$10, purchase_date=$11, warranty_expiry=$12, notes=$13, remote_id=$15, updated_at=NOW() WHERE id=$14 RETURNING *`,
       [d.asset_tag, d.name, d.type, d.brand, d.model, d.serial_number, d.status, d.location, d.department, d.assigned_to,
-        d.purchase_date, d.warranty_expiry, d.notes, id(req.params.id)]);
+        d.purchase_date, d.warranty_expiry, d.notes, id(req.params.id), d.remote_id]);
     // Zimmet devri: önceki ve yeni sahip geçmişe yazılır
     if (before && r.rows[0] && (before.assigned_to || null) !== (d.assigned_to || null)) {
       await pool.query('INSERT INTO asset_history (asset_id, from_user, to_user, changed_by, note) VALUES ($1,$2,$3,$4,$5)',

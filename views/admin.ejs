@@ -17,6 +17,7 @@
   <button class="tab-btn" data-tab="tpl">🧩 Talep şablonları</button>
   <button class="tab-btn" data-tab="assign">🎯 Otomatik atama</button>
   <button class="tab-btn" data-tab="oncall">🌙 Nöbet</button>
+  <button class="tab-btn" data-tab="recurring">🔁 Planlı bakım</button>
   <button class="tab-btn" data-tab="backup">💾 Yedek</button>
   <button class="tab-btn" data-tab="users">👥 Kullanıcılar ve roller</button>
   <button class="tab-btn" data-tab="audit">📋 İşlem geçmişi</button>
@@ -91,6 +92,12 @@
   <div class="card-header"><h2>Nöbet çizelgesi</h2></div>
   <p class="muted">Mesai dışında (hafta içi 18.00–09.00 ve hafta sonu) açılan <b>Acil</b> talepler o haftanın nöbetçisine anında bildirilir; nöbetçinin adı ve telefonu üst bantta görünür.</p>
   <div id="oncallList"></div>
+</section>
+
+<section class="card admin-tab" id="recurringTab">
+  <div class="card-header"><h2>Planlı bakım görevleri</h2><button class="btn primary" data-open="rec">+ Yeni görev</button></div>
+  <p class="muted">Zamanı gelen görev kendiliğinden talep olarak açılır, ilgili uzmana atanır ve maddeleri kontrol listesi olur. Örn. "Her ay yazıcı bakımı", "3 ayda bir yedek kontrolü".</p>
+  <div id="recList"></div>
 </section>
 
 <section class="card admin-tab" id="backupTab">
@@ -206,6 +213,28 @@
     <label class="field"><span>Açıklama şablonu</span><textarea name="body" rows="5"></textarea></label>
     <label class="field"><span>Kontrol listesi (her satır bir madde)</span><textarea name="tasks" rows="6"></textarea></label>
     <label class="checkbox"><input type="checkbox" name="requires_approval"> Birim yöneticisi onayı gerekir</label>
+    <label class="checkbox"><input type="checkbox" name="is_active" checked> Aktif</label>
+    <div class="modal-actions"><button class="btn primary">Kaydet</button><button type="button" class="btn ghost" data-close>İptal</button></div>
+  </form>
+</div></div>
+
+<div id="recModal" class="modal"><div class="modal-content large">
+  <div class="modal-header"><h3>Planlı bakım görevi</h3><button class="modal-close" data-close>×</button></div>
+  <form id="recForm">
+    <input type="hidden" name="id">
+    <label class="field"><span>Başlık <strong>*</strong></span><input name="title" required maxlength="120" placeholder="Aylık yazıcı bakımı · Kanyon"></label>
+    <div class="row three">
+      <label class="field"><span>Sıklık</span><select name="frequency"><option value="weekly">Haftalık</option><option value="monthly">Aylık</option><option value="quarterly">3 ayda bir</option><option value="yearly">Yıllık</option></select></label>
+      <label class="field"><span>Sonraki tarih</span><input type="date" name="next_run" required></label>
+      <label class="field"><span>Öncelik</span><select name="priority"><% PRIORITIES.forEach(p => { %><option><%= p %></option><% }) %></select></label>
+    </div>
+    <div class="row three">
+      <label class="field"><span>Kategori</span><select name="category_id" id="recCat"><option value="">—</option></select></label>
+      <label class="field"><span>Sorumlu uzman</span><select name="agent_id" id="recAgent"><option value="">Otomatik</option></select></label>
+      <label class="field"><span>Lokasyon</span><select name="location" id="recLoc"><option value="">—</option></select></label>
+    </div>
+    <label class="field"><span>Açıklama</span><textarea name="description" rows="3"></textarea></label>
+    <label class="field"><span>Kontrol listesi (her satır bir madde)</span><textarea name="tasks" rows="4"></textarea></label>
     <label class="checkbox"><input type="checkbox" name="is_active" checked> Aktif</label>
     <div class="modal-actions"><button class="btn primary">Kaydet</button><button type="button" class="btn ghost" data-close>İptal</button></div>
   </form>
@@ -487,6 +516,41 @@
   document.getElementById('oncallList').addEventListener('change', async e => {
     const w = e.target.dataset.week; if (!w) return;
     try { await api('/api/oncall', 'POST', { week_start: w, user_id: e.target.value }); } catch (err) { alert(err.message); }
+  });
+
+  // ---- Planlı bakım ----
+  const FQ = { weekly: 'Haftalık', monthly: 'Aylık', quarterly: '3 ayda bir', yearly: 'Yıllık' };
+  let recRows = [], recLookups = false;
+  loaders.recurring = async () => {
+    if (!recLookups) {
+      const [cats, cfg, locs] = await Promise.all([api('/api/categories'), api('/api/assign-rules'), api('/api/locations')]);
+      document.getElementById('recCat').innerHTML = '<option value="">—</option>' + cats.map(c => `<option value="${c.id}">${esc(c.name)}</option>`).join('');
+      document.getElementById('recAgent').innerHTML = '<option value="">Otomatik</option>' + cfg.agents.map(a => `<option value="${a.id}">${esc(a.name)}</option>`).join('');
+      document.getElementById('recLoc').innerHTML = '<option value="">—</option>' + locs.map(l => `<option>${esc(l)}</option>`).join('');
+      recLookups = true;
+    }
+    recRows = await api('/api/recurring');
+    document.getElementById('recList').innerHTML = recRows.map(r => `<div class="admin-row"><span><b>${esc(r.title)}</b> <span class="chip">${FQ[r.frequency] || r.frequency}</span>${r.is_active ? '' : ' <span class="chip">pasif</span>'}
+      <small class="muted">Sonraki: ${new Date(r.next_run).toLocaleDateString('tr-TR')} · ${esc(r.agent_name || 'otomatik atama')}${r.location ? ' · ' + esc(r.location) : ''} · ${(r.tasks || []).length} madde
+      ${r.last_ticket_id ? ' · son talep <a href="/tickets/' + r.last_ticket_id + '">TM-' + String(r.last_ticket_id).padStart(4, '0') + '</a>' : ''}</small></span>
+      <span class="row-actions"><button class="btn ghost small" data-run-r="${r.id}">Şimdi oluştur</button><button class="btn ghost small" data-edit-r="${r.id}">Düzenle</button><button class="btn ghost small" data-del-r="${r.id}">Sil</button></span></div>`).join('') || '<p class="muted">Görev yok.</p>';
+  };
+  document.querySelector('[data-open="rec"]').addEventListener('click', () => {
+    document.getElementById('recForm').elements.next_run.value = new Date().toISOString().slice(0, 10);
+    document.getElementById('recForm').elements.frequency.value = 'monthly';
+    document.getElementById('recForm').elements.priority.value = 'Düşük';
+  });
+  document.getElementById('recList').addEventListener('click', async e => {
+    const t = e.target.dataset;
+    try {
+      if (t.runR) { const r = await api(`/api/recurring/${t.runR}/run`, 'POST'); alert('✅ Talep oluşturuldu: TM-' + String(r.tickets[0]).padStart(4, '0')); loaders.recurring(); }
+      if (t.editR) { const x = recRows.find(y => y.id === Number(t.editR)); open('rec', { ...x, tasks: (x.tasks || []).join('\n'), next_run: String(x.next_run).slice(0, 10) }); }
+      if (t.delR && confirm('Görev silinsin mi?')) { await api('/api/recurring/' + t.delR, 'DELETE'); loaders.recurring(); }
+    } catch (err) { alert(err.message); }
+  });
+  document.getElementById('recForm').addEventListener('submit', async e => {
+    e.preventDefault();
+    try { await api('/api/recurring', 'POST', formJSON(e.target)); close(e.target); loaders.recurring(); } catch (err) { alert(err.message); }
   });
 
   // ---- Yedek ----

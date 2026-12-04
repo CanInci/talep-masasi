@@ -29,7 +29,7 @@ document.querySelectorAll('.demo-acc').forEach(function (b) {
     var mins = (Number(g('hour')) % 24) * 60 + Number(g('minute'));
     var open = !weekend && mins >= 540 && mins < 1080;
     box.className = 'hours ' + (open ? 'on' : 'off');
-    box.querySelector('[data-hours-state] span').textContent = open ? 'Şu an açık' : (weekend ? 'Hafta sonu kapalı' : 'Şu an kapalı');
+    box.querySelector('[data-hours-state] span').textContent = document.documentElement.lang === 'en' ? (open ? 'Open now' : (weekend ? 'Closed on weekends' : 'Closed now')) : (open ? 'Şu an açık' : (weekend ? 'Hafta sonu kapalı' : 'Şu an kapalı'));
   }
   update();
   setInterval(update, 60000);
@@ -85,8 +85,15 @@ document.querySelectorAll('.demo-acc').forEach(function (b) {
     b.appendChild(el('b', 'who', m.mine ? 'Siz' : m.author));
     b.appendChild(el('p', '', m.body));
     (m.files || []).forEach(function (f) {
-      var a = el('a', 'msg-file', '📎 ' + f.name); a.href = '/attachments/' + f.id; a.target = '_blank'; a.rel = 'noopener';
-      b.appendChild(a);
+      var mime = f.mime || '';
+      if (/^audio\//.test(mime) || /^video\//.test(mime)) {
+        var media = document.createElement(/^audio/.test(mime) ? 'audio' : 'video');
+        media.controls = true; media.preload = 'metadata'; media.className = 'msg-media'; media.src = '/attachments/' + f.id;
+        b.appendChild(media);
+      } else {
+        var a = el('a', 'msg-file', '📎 ' + f.name); a.href = '/attachments/' + f.id; a.target = '_blank'; a.rel = 'noopener';
+        b.appendChild(a);
+      }
     });
     b.appendChild(el('time', '', m.time));
     row.appendChild(b); return row;

@@ -1,9 +1,9 @@
 <!doctype html>
-<html lang="tr">
+<html lang="<%= lang %>">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Giriş · Troy · Ticket Sistemi</title>
+  <title><%= __('Giriş · Troy · Ticket Sistemi') %></title>
   <meta name="theme-color" content="#046eda">
   <link rel="stylesheet" href="/style.css">
   <% if (logoFile) { %><link rel="icon" href="/<%= logoFile %>"><% } %>
@@ -12,48 +12,49 @@
 </head>
 <body class="login-page">
   <main class="login-card">
+    <a class="lang-toggle login-lang" href="/lang/<%= lang === 'en' ? 'tr' : 'en' %>"><%= lang === 'en' ? 'Türkçe' : 'English' %></a>
     <div class="login-logo"><%- include('partials/logo') %></div>
-    <h1>Ticket Sistemi</h1>
-    <p class="sub">Devam etmek için hesabınızla giriş yapın.</p>
+    <h1><%= __('Ticket Sistemi') %></h1>
+    <p class="sub"><%= __('Devam etmek için hesabınızla giriş yapın.') %></p>
 
-    <% if (error) { %><div class="flash error" role="alert"><%= error %></div><% } %>
+    <% if (error) { %><div class="flash error" role="alert"><%= __(error) %></div><% } %>
 
     <% const nx = typeof next !== 'undefined' ? next : '/'; const st = typeof step !== 'undefined' ? step : 'password'; %>
     <% if (st === '2fa') { %>
     <form method="post" action="/login/2fa" class="login-form">
       <input type="hidden" name="next" value="<%= nx %>">
-      <p>🔐 Authenticator uygulamanızdaki <b>6 haneli kodu</b> girin.</p>
+      <p><%= __('🔐 Authenticator uygulamanızdaki') %> <b><%= __('6 haneli kodu') %></b> <%= __('girin.') %></p>
       <label class="field">
-        <span>Doğrulama kodu</span>
+        <span><%= __('Doğrulama kodu') %></span>
         <input name="code" inputmode="numeric" pattern="[0-9 ]{6,7}" maxlength="7" autocomplete="one-time-code" required autofocus>
       </label>
-      <button class="btn primary wide" type="submit">Doğrula</button>
-      <p style="margin-top:.8rem"><a href="/login">← Geri dön</a></p>
+      <button class="btn primary wide" type="submit"><%= __('Doğrula') %></button>
+      <p style="margin-top:.8rem"><a href="/login"><%= __('← Geri dön') %></a></p>
     </form>
     <% } else { %>
     <% if (msLogin()) { %>
       <a class="btn wide ms-btn" href="/auth/microsoft?next=<%= encodeURIComponent(nx) %>">
         <svg width="18" height="18" viewBox="0 0 21 21" aria-hidden="true"><rect x="1" y="1" width="9" height="9" fill="#f25022"/><rect x="11" y="1" width="9" height="9" fill="#7fba00"/><rect x="1" y="11" width="9" height="9" fill="#00a4ef"/><rect x="11" y="11" width="9" height="9" fill="#ffb900"/></svg>
-        Microsoft hesabıyla giriş</a>
-      <p class="login-or"><span>veya</span></p>
+        <%= __('Microsoft hesabıyla giriş') %></a>
+      <p class="login-or"><span><%= __('veya') %></span></p>
     <% } %>
     <form method="post" action="/login" class="login-form">
       <input type="hidden" name="next" value="<%= nx %>">
       <label class="field">
-        <span>Kullanıcı adı</span>
+        <span><%= __('Kullanıcı adı') %></span>
         <input name="username" value="<%= username %>" autocomplete="username" autocapitalize="none" required autofocus>
       </label>
       <label class="field">
-        <span>Parola</span>
+        <span><%= __('Parola') %></span>
         <input name="password" type="password" autocomplete="current-password" required>
       </label>
-      <button class="btn primary wide" type="submit">Giriş yap</button>
+      <button class="btn primary wide" type="submit"><%= __('Giriş yap') %></button>
     </form>
     <% } %>
 
     <% if (demo.length && (typeof step === 'undefined' || step !== '2fa')) { %>
     <div class="demo">
-      <h2>Örnek hesaplar <small>(sunum modu)</small></h2>
+      <h2><%= __('Örnek hesaplar') %> <small><%= __('(sunum modu)') %></small></h2>
       <% demo.forEach(d => { %>
         <button type="button" class="demo-acc" data-u="<%= d.username %>" data-p="<%= d.password %>">
           <i class="av <%= ['it','admin'].includes(d.role) ? 'it' : '' %>"><%= initials(d.label) %></i>

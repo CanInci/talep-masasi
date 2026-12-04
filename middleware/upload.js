@@ -3,7 +3,7 @@
 const multer = require('multer');
 const path = require('path');
 
-const MAX_FILE_SIZE = Number(process.env.MAX_FILE_SIZE) || 10 * 1024 * 1024; // 10 MB
+const MAX_FILE_SIZE = Number(process.env.MAX_FILE_SIZE) || 15 * 1024 * 1024; // 15 MB (kısa ekran kaydı sığsın)
 const MAX_FILES = 5;
 
 const ALLOWED_MIMES = [
@@ -13,10 +13,12 @@ const ALLOWED_MIMES = [
   'application/vnd.ms-excel', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
   'text/csv', 'text/plain', 'application/csv',
   'application/zip', 'application/x-zip-compressed', 'application/x-rar-compressed', 'application/vnd.rar',
-  'application/octet-stream' // bazı tarayıcılar .log / .csv dosyalarını böyle gönderir
+  'application/octet-stream', // bazı tarayıcılar .log / .csv dosyalarını böyle gönderir
+  // Sesli mesaj ve ekran kaydı
+  'audio/webm', 'video/webm', 'audio/mp4', 'video/mp4', 'audio/ogg', 'audio/mpeg', 'audio/x-m4a', 'audio/aac', 'video/quicktime'
 ];
 const ALLOWED_EXTS = ['.jpg', '.jpeg', '.png', '.gif', '.webp', '.heic', '.heif', '.pdf', '.doc', '.docx',
-  '.xls', '.xlsx', '.csv', '.txt', '.log', '.zip', '.rar'];
+  '.xls', '.xlsx', '.csv', '.txt', '.log', '.zip', '.rar', '.webm', '.mp4', '.m4a', '.ogg', '.mp3', '.mov'];
 
 function fileFilter(req, file, cb) {
   const ext = path.extname(file.originalname || '').toLowerCase();

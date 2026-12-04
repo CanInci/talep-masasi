@@ -1,20 +1,20 @@
 <%- include('partials/header', { title: a.title, nav: 'kb' }) %>
-<p class="crumb"><a href="/kb">Dokümanlar</a><% if (a.category_name) { %> / <a href="/kb?category=<%= a.category_id %>"><%= a.category_name %></a><% } %></p>
+<p class="crumb"><a href="/kb"><%= __('Dokümanlar') %></a><% if (a.category_name) { %> / <a href="/kb?category=<%= a.category_id %>"><%= a.category_name %></a><% } %></p>
 
-<% if (msg && !voted) { %><div class="flash" role="status"><%= msg %></div><% } %>
+<% if (msg && !voted) { %><div class="flash" role="status"><%= __(msg) %></div><% } %>
 
 <div class="page-head">
   <div>
     <h1><%= a.title %></h1>
     <p class="sub">
-      <% if (!a.is_published) { %><span class="kb-draft">Taslak</span> · <% } %>
+      <% if (!a.is_published) { %><span class="kb-draft"><%= __('Taslak') %></span> · <% } %>
       <%= a.author_name || 'IT Destek' %> · <%= fmtDate(a.updated_at) %> · 👁 <%= a.view_count %>
     </p>
   </div>
   <% if (isIT) { %>
   <div class="head-actions">
-    <a class="btn" href="/kb/<%= encodeURIComponent(a.slug) %>/edit">Düzenle</a>
-    <form method="post" action="/kb/<%= encodeURIComponent(a.slug) %>/delete" data-confirm="Doküman silinsin mi?"><button class="btn danger">Sil</button></form>
+    <a class="btn" href="/kb/<%= encodeURIComponent(a.slug) %>/edit"><%= __('Düzenle') %></a>
+    <form method="post" action="/kb/<%= encodeURIComponent(a.slug) %>/delete" data-confirm="Doküman silinsin mi?"><button class="btn danger"><%= __('Sil') %></button></form>
   </div>
   <% } %>
 </div>
@@ -23,23 +23,23 @@
   <article class="card kb-body"><%- html %></article>
   <aside>
     <div class="card">
-      <h2>Bu doküman işinize yaradı mı?</h2>
+      <h2><%= __('Bu doküman işinize yaradı mı?') %></h2>
       <% if (voted) { %>
-        <p class="muted">Geri bildiriminiz için teşekkürler.</p>
+        <p class="muted"><%= __('Geri bildiriminiz için teşekkürler.') %></p>
       <% } else { %>
       <form method="post" action="/kb/<%= encodeURIComponent(a.slug) %>/vote" class="kb-vote">
-        <button class="btn" name="helpful" value="yes">👍 Evet</button>
-        <button class="btn" name="helpful" value="no">👎 Hayır</button>
+        <button class="btn" name="helpful" value="yes"><%= __('👍 Evet') %></button>
+        <button class="btn" name="helpful" value="no"><%= __('👎 Hayır') %></button>
       </form>
       <% } %>
-      <p class="muted" style="margin-top:.8rem">Sorun devam ediyor mu?</p>
-      <a class="btn primary" href="/tickets/new">Destek talebi oluştur</a>
+      <p class="muted" style="margin-top:.8rem"><%= __('Sorun devam ediyor mu?') %></p>
+      <a class="btn primary" href="/tickets/new"><%= __('Destek talebi oluştur') %></a>
     </div>
     <% if (a.tags && a.tags.length) { %>
-    <div class="card"><h2>Etiketler</h2><p class="kb-tags"><% a.tags.forEach(t => { %><a href="/kb?q=<%= encodeURIComponent(t) %>">#<%= t %></a> <% }) %></p></div>
+    <div class="card"><h2><%= __('Etiketler') %></h2><p class="kb-tags"><% a.tags.forEach(t => { %><a href="/kb?q=<%= encodeURIComponent(t) %>">#<%= t %></a> <% }) %></p></div>
     <% } %>
     <% if (related.length) { %>
-    <div class="card"><h2>İlgili dokümanlar</h2>
+    <div class="card"><h2><%= __('İlgili dokümanlar') %></h2>
       <ul class="kb-related"><% related.forEach(r => { %><li><a href="/kb/<%= encodeURIComponent(r.slug) %>"><%= r.title %></a></li><% }) %></ul>
     </div>
     <% } %>

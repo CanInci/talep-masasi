@@ -1,19 +1,19 @@
 <%- include('partials/header', { title: code(t.id), nav: 'list' }) %>
-<p class="crumb"><a href="/"><%= isIT ? 'Tüm talepler' : 'Taleplerim' %></a> / <span class="mono"><%= code(t.id) %></span></p>
+<p class="crumb"><a href="/"><%= __(isIT ? 'Tüm talepler' : 'Taleplerim') %></a> / <span class="mono"><%= code(t.id) %></span></p>
 
-<% if (msg) { %><div class="flash" role="status"><%= msg %></div><% } %>
+<% if (msg) { %><div class="flash" role="status"><%= __(msg) %></div><% } %>
 
 <div class="page-head">
   <h1><%= t.title %></h1>
   <div class="head-actions">
     <% if (isIT) { %>
       <% if (!t.assignee_user_id || t.assignee_user_id !== user.id) { %>
-      <form method="post" action="/tickets/<%= t.id %>/take"><button class="btn primary" type="submit">✋ Üzerime al</button></form>
+      <form method="post" action="/tickets/<%= t.id %>/take"><button class="btn primary" type="submit"><%= __('✋ Üzerime al') %></button></form>
       <% } %>
-      <a class="btn" href="/tickets/<%= t.id %>/edit">Düzenle</a>
-      <button class="btn" type="button" onclick="showTimeTracker()">⏱️ Zaman ekle</button>
+      <a class="btn" href="/tickets/<%= t.id %>/edit"><%= __('Düzenle') %></a>
+      <button class="btn" type="button" onclick="showTimeTracker()"><%= __('⏱️ Zaman ekle') %></button>
       <form method="post" action="/tickets/<%= t.id %>/delete" data-confirm="Bu talep kalıcı olarak silinecek. Devam edilsin mi?">
-        <button class="btn danger" type="submit">Sil</button>
+        <button class="btn danger" type="submit"><%= __('Sil') %></button>
       </form>
     <% } %>
   </div>
@@ -33,20 +33,20 @@
   <% } %>
 <% } %>
 <% if (!isIT && t.status === 'Bilgi Bekleniyor') { %>
-  <div class="flash warning">ℹ️ IT ekibi bu talep için sizden ek bilgi bekliyor. Lütfen aşağıdan yanıt yazın.</div>
+  <div class="flash warning"><%= __('ℹ️ IT ekibi bu talep için sizden ek bilgi bekliyor. Lütfen aşağıdan yanıt yazın.') %></div>
 <% } %>
 
-<% if (err) { %><div class="flash error" role="alert"><%= { rating: 'Lütfen 1-5 arası bir puan seçin.', parent: 'Ana talep bulunamadı. Talep numarasını kontrol edin (örn. TM-0012).', loop: 'Bu talep zaten seçtiğiniz talebin ana talebi.' }[err] || 'İşlem yapılamadı.' %></div><% } %>
-<% if (parent) { %><div class="flash">🔗 Bu talep <a href="/tickets/<%= parent.id %>"><%= code(parent.id) %> · <%= parent.title %></a> ana talebine bağlı<%= parent.status === 'Çözüldü' ? ' (çözüldü)' : '' %>.</div><% } %>
+<% if (err) { %><div class="flash error" role="alert"><%= __({ rating: 'Lütfen 1-5 arası bir puan seçin.', parent: 'Ana talep bulunamadı. Talep numarasını kontrol edin (örn. TM-0012).', loop: 'Bu talep zaten seçtiğiniz talebin ana talebi.', remote: 'AnyDesk kodu geçersiz. 9-10 haneli sayı girin (örn. 123 456 789).' }[err] || 'İşlem yapılamadı.') %></div><% } %>
+<% if (parent) { %><div class="flash"><%= __('🔗 Bu talep') %> <a href="/tickets/<%= parent.id %>"><%= code(parent.id) %> · <%= parent.title %></a> ana talebine bağlı<%= parent.status === 'Çözüldü' ? ' (çözüldü)' : '' %>.</div><% } %>
 
 <% if (t.approval_status === 'pending') { %>
   <div class="flash warning approval-box">
-    <div>✋ <b>Yönetici onayı bekleniyor.</b> Onaylanınca IT ekibine iletilir ve SLA süresi başlar.</div>
+    <div>✋ <b><%= __('Yönetici onayı bekleniyor.') %></b> <%= __('Onaylanınca IT ekibine iletilir ve SLA süresi başlar.') %></div>
     <% if (canApprove) { %>
     <form method="post" action="/tickets/<%= t.id %>/approve" class="approval-form">
-      <input name="note" maxlength="500" placeholder="Not (isteğe bağlı)">
-      <button class="btn primary" name="decision" value="approve">✓ Onayla</button>
-      <button class="btn danger" name="decision" value="reject">✕ Reddet</button>
+      <input name="note" maxlength="500" placeholder="<%= __('Not (isteğe bağlı)') %>">
+      <button class="btn primary" name="decision" value="approve"><%= __('✓ Onayla') %></button>
+      <button class="btn danger" name="decision" value="reject"><%= __('✕ Reddet') %></button>
     </form>
     <% } %>
   </div>
@@ -56,37 +56,55 @@
   <div class="flash error">❌ <%= approver.full_name %> tarafından reddedildi · <%= fmtDate(t.approved_at) %></div>
 <% } %>
 
+<% if (incident && incident.status === 'active') { %>
+  <div class="flash error approval-box">
+    <div>📣 <b><%= __('Geniş çaplı olay:') %></b> <%= incident.title %><%= incident.location ? ' · ' + incident.location : '' %> · <b><%= incidentLinked %></b> <%= __('bağlı talep. Benzer yeni talepler otomatik bağlanıyor.') %></div>
+    <% if (isIT) { %>
+    <form method="post" action="/incidents/<%= incident.id %>/resolve" class="approval-form" data-confirm="Olay çözülsün mü? Bağlı tüm talepler kapatılıp sahiplerine haber verilecek.">
+      <input type="hidden" name="back" value="ticket">
+      <input name="resolution" maxlength="1000" placeholder="<%= __('Çözüm notu (herkese gider)') %>">
+      <button class="btn primary" type="submit"><%= __('✓ Olayı çözüldü yap') %></button>
+    </form>
+    <% } %>
+  </div>
+<% } else if (incident) { %>
+  <div class="flash">✅ Olay çözüldü: <%= incident.title %> · <%= fmtDate(incident.resolved_at) %></div>
+<% } %>
+<% if (memberOf) { %><div class="flash"><%= __('📣 Bu talep bilinen bir soruna bağlı:') %> <b><%= memberOf.title %></b><%= memberOf.status === 'active' ? ' — IT ekibi ilgileniyor.' : ' (çözüldü)' %></div><% } %>
+
 <div class="detail-layout">
   <div class="detail-main">
     <% if (isRequester && t.status === 'Çözüldü' && !t.closed_at) { %>
     <section class="card rate-card">
-      <h2>Talebiniz çözüldü olarak işaretlendi</h2>
+      <h2><%= __('Talebiniz çözüldü olarak işaretlendi') %></h2>
       <p>Sorununuz çözüldü mü? Değerlendirmeniz talebi kapatır. <%= autoCloseDays %> gün içinde yanıt vermezseniz talep otomatik kapanır.</p>
       <form method="post" action="/tickets/<%= t.id %>/feedback" class="form">
-        <div class="stars" role="radiogroup" aria-label="Puan">
+        <div class="stars" role="radiogroup" aria-label="<%= __('Puan') %>">
           <% for (let i = 5; i >= 1; i--) { %><input type="radio" name="rating" id="r<%= i %>" value="<%= i %>" required><label for="r<%= i %>" title="<%= i %> yıldız">★</label><% } %>
         </div>
-        <label class="field"><span>Yorumunuz (isteğe bağlı)</span><textarea name="feedback" rows="2" maxlength="1000" placeholder="Hızlı çözüldü, teşekkürler…"></textarea></label>
-        <div class="actions"><button class="btn primary" type="submit">✓ Çözüldü, onayla</button></div>
+        <label class="field" id="lowReason" hidden><span><%= __('Ne eksikti?') %></span>
+          <select name="reason"><option value=""><%= __('Seçin') %></option><% lowReasons.forEach(r => { %><option value="<%= r %>"><%= __(r) %></option><% }) %></select></label>
+        <label class="field"><span><%= __('Yorumunuz (isteğe bağlı)') %></span><textarea name="feedback" rows="2" maxlength="1000" placeholder="<%= __('Hızlı çözüldü, teşekkürler…') %>"></textarea></label>
+        <div class="actions"><button class="btn primary" type="submit"><%= __('✓ Çözüldü, onayla') %></button></div>
       </form>
       <details style="margin-top:.6rem">
-        <summary class="linkbtn" style="font-size:.9rem">Sorun devam ediyor</summary>
+        <summary class="linkbtn" style="font-size:.9rem"><%= __('Sorun devam ediyor') %></summary>
         <form method="post" action="/tickets/<%= t.id %>/reopen" class="form" style="margin-top:.6rem">
-          <label class="field"><span>Ne oldu?</span><textarea name="reason" rows="2" maxlength="1000" placeholder="Hâlâ aynı hatayı veriyor…"></textarea></label>
-          <button class="btn danger" type="submit">🔁 Talebi yeniden aç</button>
+          <label class="field"><span><%= __('Ne oldu?') %></span><textarea name="reason" rows="2" maxlength="1000" placeholder="<%= __('Hâlâ aynı hatayı veriyor…') %>"></textarea></label>
+          <button class="btn danger" type="submit"><%= __('🔁 Talebi yeniden aç') %></button>
         </form>
       </details>
     </section>
     <% } %>
     <% if (survey) { %>
     <section class="card">
-      <h2>Değerlendirme</h2>
+      <h2><%= __('Değerlendirme') %></h2>
       <p class="survey-view"><%= '★'.repeat(survey.rating) %><span style="color:var(--line)"><%= '★'.repeat(5 - survey.rating) %></span> <small class="muted" style="font-size:.85rem"><%= survey.rating %>/5 · <%= fmtDate(survey.created_at) %></small></p>
       <% if (survey.feedback) { %><p class="desc"><%= survey.feedback %></p><% } %>
     </section>
     <% } %>
     <section class="card">
-      <h2>Açıklama</h2>
+      <h2><%= __('Açıklama') %></h2>
       <p class="desc"><%= t.description %></p>
       <% if (t.custom_fields && Object.keys(t.custom_fields).length) { %>
       <dl class="custom-fields">
@@ -104,18 +122,18 @@
           <% tasks.forEach(k => { %>
           <li class="<%= k.is_done ? 'done' : '' %>">
             <% if (isIT) { %>
-              <form method="post" action="/tickets/<%= t.id %>/tasks/<%= k.id %>/toggle" class="task-toggle"><button type="submit" class="task-check" aria-label="Tamamlandı işaretle"><%= k.is_done ? '☑' : '☐' %></button></form>
+              <form method="post" action="/tickets/<%= t.id %>/tasks/<%= k.id %>/toggle" class="task-toggle"><button type="submit" class="task-check" aria-label="<%= __('Tamamlandı işaretle') %>"><%= k.is_done ? '☑' : '☐' %></button></form>
             <% } else { %><span class="task-check"><%= k.is_done ? '☑' : '☐' %></span><% } %>
             <span class="task-text"><%= k.text %><% if (k.is_done && k.done_by_name) { %><small><%= k.done_by_name %> · <%= fmtDate(k.done_at) %></small><% } %></span>
-            <% if (isIT) { %><form method="post" action="/tickets/<%= t.id %>/tasks/<%= k.id %>/delete"><button class="linkbtn" type="submit" title="Sil">✕</button></form><% } %>
+            <% if (isIT) { %><form method="post" action="/tickets/<%= t.id %>/tasks/<%= k.id %>/delete"><button class="linkbtn" type="submit" title="<%= __('Sil') %>">✕</button></form><% } %>
           </li>
           <% }) %>
         </ul>
-      <% } else { %><p class="muted">Henüz madde yok.</p><% } %>
+      <% } else { %><p class="muted"><%= __('Henüz madde yok.') %></p><% } %>
       <% if (isIT) { %>
       <form method="post" action="/tickets/<%= t.id %>/tasks" class="inline-form" style="margin-top:.6rem">
-        <input name="text" maxlength="200" required placeholder="Yeni madde ekle (örn. Yazıcı sürücüsü güncellendi)">
-        <button class="btn small" type="submit">Ekle</button>
+        <input name="text" maxlength="200" required placeholder="<%= __('Yeni madde ekle (örn. Yazıcı sürücüsü güncellendi)') %>">
+        <button class="btn small" type="submit"><%= __('Ekle') %></button>
       </form>
       <% } %>
     </section>
@@ -123,15 +141,19 @@
 
     <!-- Ekler -->
     <section class="card" id="attachmentsSection">
-      <h2>Ekler <span class="badge"><%= attachments.length %></span></h2>
+      <h2><%= __('Ekler') %> <span class="badge"><%= attachments.length %></span></h2>
       <% if (!attachments.length) { %>
-        <p class="muted">Henüz ek yok.</p>
+        <p class="muted"><%= __('Henüz ek yok.') %></p>
       <% } else { %>
       <div class="attachment-grid">
         <% attachments.forEach(a => { %>
           <a class="attachment-item" href="/attachments/<%= a.id %>" target="_blank" rel="noopener">
             <% if (/^image\/(png|jpe?g|gif|webp)$/.test(a.mime_type || '')) { %>
               <img class="attachment-thumb" src="/attachments/<%= a.id %>" alt="" loading="lazy">
+            <% } else if (/^audio\//.test(a.mime_type || '')) { %>
+              <audio controls preload="none" src="/attachments/<%= a.id %>" onclick="event.preventDefault()"></audio>
+            <% } else if (/^video\//.test(a.mime_type || '')) { %>
+              <video controls preload="metadata" src="/attachments/<%= a.id %>" class="attachment-thumb" onclick="event.preventDefault()"></video>
             <% } else { %>
               <span class="attachment-icon"><%= fileIcon(a.mime_type) %></span>
             <% } %>
@@ -142,33 +164,37 @@
       </div>
       <% } %>
       <form class="upload-zone" method="post" enctype="multipart/form-data" id="addFilesForm" data-ticket="<%= t.id %>">
-        <label class="btn ghost">📎 Dosya ekle
+        <label class="btn ghost"><%= __('📎 Dosya ekle') %>
           <input type="file" id="addFileInput" name="files" multiple hidden accept="image/*,.pdf,.doc,.docx,.xls,.xlsx,.txt,.log,.csv,.zip,.rar">
         </label>
-        <small class="muted">En fazla 5 dosya, her biri 10 MB</small>
+        <small class="muted"><%= __('En fazla 5 dosya, her biri 15 MB') %></small>
       </form>
     </section>
 
     <!-- Sohbet ve iç notlar -->
     <section class="card chat" id="chat" data-ticket="<%= t.id %>" data-last="<%= comments.length ? comments[comments.length - 1].id : 0 %>">
       <div class="chat-tabs">
-        <button type="button" class="tab-btn active" data-tab="comments">💬 Mesajlar</button>
-        <% if (isIT) { %><button type="button" class="tab-btn" data-tab="internal">🔒 İç notlar</button><% } %>
+        <button type="button" class="tab-btn active" data-tab="comments"><%= __('💬 Mesajlar') %></button>
+        <% if (isIT) { %><button type="button" class="tab-btn" data-tab="internal"><%= __('🔒 İç notlar') %></button><% } %>
       </div>
 
       <div class="tab-content active" id="commentsTab">
         <% if (!isIT && !workStatus().open) { %>
-          <p class="after-hours">Şu an mesai dışı (09.00 – 18.00). Mesajınız iletilir, IT ekibi mesai başladığında yanıtlar.</p>
+          <p class="after-hours"><%= __('Şu an mesai dışı (09.00 – 18.00). Mesajınız iletilir, IT ekibi mesai başladığında yanıtlar.') %></p>
         <% } %>
         <div class="chat-list" aria-live="polite">
-          <% if (!comments.length) { %><p class="muted chat-empty">Henüz mesaj yok. İlk mesajı siz yazın.</p><% } %>
+          <% if (!comments.length) { %><p class="muted chat-empty"><%= __('Henüz mesaj yok. İlk mesajı siz yazın.') %></p><% } %>
           <% comments.forEach(c => { %>
             <% if (c.system) { %>
               <div class="msg sys" data-id="<%= c.id %>"><span><%= c.body %> · <%= c.time %></span></div>
             <% } else { %>
               <div class="msg <%= c.mine ? 'mine' : 'other' %>" data-id="<%= c.id %>">
                 <div class="bub"><b class="who"><%= c.mine ? 'Siz' : c.author %></b><p><%= c.body %></p>
-                  <% c.files.forEach(f => { %><a class="msg-file" href="/attachments/<%= f.id %>" target="_blank" rel="noopener"><%= fileIcon(f.mime) %> <%= f.name %></a><% }) %>
+                  <% c.files.forEach(f => { %>
+                    <% if (/^audio\//.test(f.mime || '')) { %><audio controls preload="none" class="msg-media" src="/attachments/<%= f.id %>"></audio>
+                    <% } else if (/^video\//.test(f.mime || '')) { %><video controls preload="metadata" class="msg-media" src="/attachments/<%= f.id %>"></video>
+                    <% } else { %><a class="msg-file" href="/attachments/<%= f.id %>" target="_blank" rel="noopener"><%= fileIcon(f.mime) %> <%= f.name %></a><% } %>
+                  <% }) %>
                   <time><%= c.time %></time></div>
               </div>
             <% } %>
@@ -177,26 +203,27 @@
         <form method="post" action="/tickets/<%= t.id %>/comments" class="chat-form" enctype="multipart/form-data">
           <% if (isIT) { %>
           <div class="chat-tools">
-            <select id="cannedResponseQuick" aria-label="Hazır yanıt">
-              <option value="">📋 Hazır yanıt ekle…</option>
+            <select id="cannedResponseQuick" aria-label="<%= __('Hazır yanıt') %>">
+              <option value=""><%= __('📋 Hazır yanıt ekle…') %></option>
             </select>
           </div>
           <% } %>
           <div class="chat-row">
-            <label class="btn ghost attach-btn" title="Dosya ekle">📎<input type="file" name="files" id="chatFiles" multiple hidden accept="image/*,.pdf,.doc,.docx,.xls,.xlsx,.txt,.log,.csv,.zip,.rar"></label>
-            <textarea name="body" id="commentTextarea" rows="1" maxlength="2000" placeholder="Mesaj yazın (Enter ile gönderin)" aria-label="Mesaj"></textarea>
-            <button class="btn primary" type="submit"><svg class="ic" viewBox="0 0 24 24"><path d="M22 2 11 13M22 2l-7 20-4-9-9-4z"/></svg>Gönder</button>
+            <label class="btn ghost attach-btn" title="<%= __('Dosya ekle') %>">📎<input type="file" name="files" id="chatFiles" multiple hidden accept="image/*,.pdf,.doc,.docx,.xls,.xlsx,.txt,.log,.csv,.zip,.rar"></label>
+            <textarea name="body" id="commentTextarea" rows="1" maxlength="2000" placeholder="<%= __('Mesaj yazın (Enter ile gönderin)') %>" aria-label="<%= __('Mesaj') %>"></textarea>
+            <button class="btn primary" type="submit"><svg class="ic" viewBox="0 0 24 24"><path d="M22 2 11 13M22 2l-7 20-4-9-9-4z"/></svg><%= __('Gönder') %></button>
           </div>
+          <div class="rec-box" id="chatRecorder"></div>
           <div id="chatFileList" class="chat-file-list"></div>
         </form>
       </div>
 
       <% if (isIT) { %>
       <div class="tab-content" id="internalTab">
-        <p class="muted small-note">🔒 İç notlar yalnızca IT ekibine görünür; talep sahibine yansımaz. Teknik çözüm notları, cihaz/IP bilgileri için kullanın.</p>
+        <p class="muted small-note"><%= __('🔒 İç notlar yalnızca IT ekibine görünür; talep sahibine yansımaz. Teknik çözüm notları, cihaz/IP bilgileri için kullanın.') %></p>
         <form class="chat-form" id="internalForm">
-          <textarea name="note" rows="2" maxlength="2000" required placeholder="İç not ekle (ör. IP: 10.0.5.21, switch port 14)" aria-label="İç not"></textarea>
-          <button class="btn primary" type="submit">🔒 Not ekle</button>
+          <textarea name="note" rows="2" maxlength="2000" required placeholder="<%= __('İç not ekle (ör. IP: 10.0.5.21, switch port 14)') %>" aria-label="<%= __('İç not') %>"></textarea>
+          <button class="btn primary" type="submit"><%= __('🔒 Not ekle') %></button>
         </form>
         <div class="internal-notes-list" id="internalNotesList"></div>
       </div>
@@ -205,12 +232,12 @@
 
     <% if (isIT) { %>
     <section class="card" id="timeTrackingSection">
-      <h2>Zaman takibi <span id="totalTime" class="badge">0 dk</span></h2>
-      <div id="timeEntriesList"><p class="muted">Yükleniyor…</p></div>
+      <h2><%= __('Zaman takibi') %> <span id="totalTime" class="badge"><%= __('0 dk') %></span></h2>
+      <div id="timeEntriesList"><p class="muted"><%= __('Yükleniyor…') %></p></div>
     </section>
 
     <section class="card collapsible" id="auditSection">
-      <h2 data-toggle="auditLog">📋 İşlem geçmişi <span class="toggle-icon">▼</span></h2>
+      <h2 data-toggle="auditLog"><%= __('📋 İşlem geçmişi') %> <span class="toggle-icon">▼</span></h2>
       <div id="auditLog" class="audit-log" hidden></div>
     </section>
     <% } %>
@@ -218,61 +245,123 @@
 
   <aside class="detail-sidebar">
     <div class="card meta p-<%= slug(t.priority) %>">
-      <h2>Durum</h2>
+      <h2><%= __('Durum') %></h2>
       <% if (isIT) { %>
-      <form method="post" action="/tickets/<%= t.id %>/status" class="seg four" role="group" aria-label="Durumu değiştir">
+      <form method="post" action="/tickets/<%= t.id %>/status" class="seg four" role="group" aria-label="<%= __('Durumu değiştir') %>">
         <% STATUSES.forEach(s => { %>
-          <button name="status" value="<%= s %>" type="submit" class="seg-<%= slug(s) %> <%= t.status === s ? 'on' : '' %>" aria-pressed="<%= t.status === s ? 'true' : 'false' %>"><%= s %></button>
+          <button name="status" value="<%= s %>" type="submit" class="seg-<%= slug(s) %> <%= t.status === s ? 'on' : '' %>" aria-pressed="<%= t.status === s ? 'true' : 'false' %>"><%= __(s) %></button>
         <% }) %>
       </form>
 
-      <h2>Sorumlu</h2>
+      <h2><%= __('Sorumlu') %></h2>
       <form method="post" action="/tickets/<%= t.id %>/assign" class="assign">
-        <select name="assignee_id" aria-label="Sorumlu" data-autosubmit>
-          <option value="">Atanmadı</option>
+        <select name="assignee_id" aria-label="<%= __('Sorumlu') %>" data-autosubmit>
+          <option value=""><%= __('Atanmadı') %></option>
           <% agents.forEach(a => { %><option value="<%= a.id %>" <%= t.assignee_id === a.id ? 'selected' : '' %>><%= a.name %></option><% }) %>
         </select>
-        <noscript><button class="btn" type="submit">Ata</button></noscript>
+        <noscript><button class="btn" type="submit"><%= __('Ata') %></button></noscript>
       </form>
 
-      <h2>Ekip / departman</h2>
+      <h2><%= __('Ekip / departman') %></h2>
       <form method="post" action="/tickets/<%= t.id %>/team" class="assign">
-        <select name="team" aria-label="Ekip" data-autosubmit>
+        <select name="team" aria-label="<%= __('Ekip') %>" data-autosubmit>
           <% TEAMS.forEach(tm => { %><option <%= t.team === tm ? 'selected' : '' %>><%= tm %></option><% }) %>
         </select>
-        <noscript><button class="btn" type="submit">Yönlendir</button></noscript>
+        <noscript><button class="btn" type="submit"><%= __('Yönlendir') %></button></noscript>
       </form>
       <% } else { %>
-      <p class="status-read"><span class="tag st-<%= slug(t.status) %>" id="live-status"><i class="dot"></i><span id="live-status-text"><%= t.status %></span></span><% if (t.closed_at) { %><span class="closed-chip">Kapandı</span><% } %></p>
-      <h2>Sorumlu</h2>
+      <p class="status-read"><span class="tag st-<%= slug(t.status) %>" id="live-status"><i class="dot"></i><span id="live-status-text"><%= __(t.status) %></span></span><% if (t.closed_at) { %><span class="closed-chip"><%= __('Kapandı') %></span><% } %></p>
+      <h2><%= __('Sorumlu') %></h2>
       <p class="status-read" id="live-assignee"><%= t.assignee_name || 'Henüz atanmadı' %></p>
       <% } %>
 
       <dl>
-        <% if (t.closed_at) { %><dt>Kapanış</dt><dd><%= fmtDate(t.closed_at) %></dd><% } %>
-        <% if (t.source === 'email') { %><dt>Kaynak</dt><dd>✉️ E-posta</dd><% } %>
-        <dt>Öncelik</dt><dd><span class="tag pr-<%= slug(t.priority) %>"><i class="dot"></i><%= t.priority %></span></dd>
-        <dt>Kategori</dt><dd><%= t.category %><%= t.subcategory_name ? ' › ' + t.subcategory_name : '' %></dd>
-        <dt>Ekip</dt><dd><%= t.team || 'IT Destek' %></dd>
-        <dt>Talep sahibi</dt><dd><%= t.requester %><%= t.department ? ' · ' + t.department : '' %></dd>
-        <% if (t.location) { %><dt>Lokasyon</dt><dd><%= t.location %></dd><% } %>
-        <dt>Oluşturulma</dt><dd><%= fmtDate(t.created_at) %></dd>
-        <dt>Son güncelleme</dt><dd><%= fmtDate(t.updated_at) %></dd>
-        <% if (t.due_date && (isIT || isStaff)) { %><dt>SLA hedefi</dt><dd><%= fmtDate(t.due_date) %></dd><% } %>
-        <% if (t.resolved_at) { %><dt>Çözüm tarihi</dt><dd><%= fmtDate(t.resolved_at) %></dd><% } %>
+        <% if (t.closed_at) { %><dt><%= __('Kapanış') %></dt><dd><%= fmtDate(t.closed_at) %></dd><% } %>
+        <% if (t.source === 'email') { %><dt><%= __('Kaynak') %></dt><dd><%= __('✉️ E-posta') %></dd><% } %>
+        <dt><%= __('Öncelik') %></dt><dd><span class="tag pr-<%= slug(t.priority) %>"><i class="dot"></i><%= __(t.priority) %></span></dd>
+        <dt><%= __('Kategori') %></dt><dd><%= t.category %><%= t.subcategory_name ? ' › ' + t.subcategory_name : '' %></dd>
+        <dt><%= __('Ekip') %></dt><dd><%= t.team || 'IT Destek' %></dd>
+        <dt><%= __('Talep sahibi') %></dt><dd><%= t.requester %><%= t.department ? ' · ' + t.department : '' %></dd>
+        <% if (t.location) { %><dt><%= __('Lokasyon') %></dt><dd><%= t.location %></dd><% } %>
+        <dt><%= __('Oluşturulma') %></dt><dd><%= fmtDate(t.created_at) %></dd>
+        <dt><%= __('Son güncelleme') %></dt><dd><%= fmtDate(t.updated_at) %></dd>
+        <% if (t.due_date && (isIT || isStaff)) { %><dt><%= __('SLA hedefi') %></dt><dd><%= fmtDate(t.due_date) %></dd><% } %>
+        <% if (t.resolved_at) { %><dt><%= __('Çözüm tarihi') %></dt><dd><%= fmtDate(t.resolved_at) %></dd><% } %>
       </dl>
     </div>
 
+    <div class="card" id="remoteCard">
+      <h2><%= __('🖥️ Uzaktan destek (AnyDesk)') %></h2>
+      <% if (remote) { %>
+        <div class="remote-id">
+          <span class="mono" id="remoteIdText"><%= remote.id %></span>
+          <button class="btn small" type="button" data-copy="<%= remote.id.replace(/\s/g, '') %>"><%= __('📋 Kopyala') %></button>
+          <% if (isIT) { %><a class="btn small" href="anydesk:<%= remote.id.replace(/\s/g, '') %>" title="<%= __('AnyDesk uygulamasında aç') %>"><%= __('🔗 Bağlan') %></a><% } %>
+        </div>
+        <small class="muted"><%= __('Kaynak') %>: <%= remote.from %></small>
+      <% } else { %>
+        <p class="muted"><%= isIT ? 'Talep sahibi henüz AnyDesk kodu paylaşmadı.' : 'IT ekibinin bilgisayarınıza bağlanabilmesi için AnyDesk kodunuzu girin.' %></p>
+      <% } %>
+      <% if (isRequester || isIT) { %>
+      <details <%= !remote && isRequester ? 'open' : '' %> style="margin-top:.5rem">
+        <summary class="linkbtn" style="font-size:.85rem"><%= __(remote ? 'Kodu değiştir' : 'Kod gir') %></summary>
+        <form method="post" action="/tickets/<%= t.id %>/remote-id" class="inline-form" style="margin-top:.4rem">
+          <input name="remote_id" maxlength="40" inputmode="numeric" placeholder="123 456 789" value="<%= t.remote_id || '' %>">
+          <% if (isRequester && !isIT) { %><input type="hidden" name="save_profile" value="1"><% } %>
+          <button class="btn small" type="submit"><%= __('Kaydet') %></button>
+        </form>
+        <% if (!isIT) { %><small class="muted"><a href="/kb/anydesk-kurulum-ve-kod-paylasma" target="_blank"><%= __('AnyDesk nasıl kurulur, kod nerede?') %></a></small><% } %>
+      </details>
+      <% } %>
+      <% if (isIT) { %>
+        <div class="remote-session">
+          <% if (mySession) { %>
+            <p class="rec-live"><%= __('● Bağlantı sürüyor ·') %> <span data-since="<%= new Date(mySession.started_at).toISOString() %>">0:00</span></p>
+            <form method="post" action="/tickets/<%= t.id %>/remote/stop" class="inline-form">
+              <input name="note" maxlength="300" placeholder="<%= __('Ne yapıldı? (isteğe bağlı)') %>">
+              <button class="btn danger small" type="submit"><%= __('⏹ Bağlantıyı bitir') %></button>
+            </form>
+          <% } else { %>
+            <form method="post" action="/tickets/<%= t.id %>/remote/start"><button class="btn primary small" type="submit"><%= __('▶ Uzaktan bağlandım') %></button></form>
+            <small class="muted"><%= __('Bitirince süre otomatik zaman takibine eklenir.') %></small>
+          <% } %>
+          <% if (sessions.some(x => x.ended_at)) { %>
+            <ul class="hist-list">
+              <% sessions.filter(x => x.ended_at).slice(0, 4).forEach(x => { %><li><b><%= x.minutes %> dk</b> · <%= x.full_name || '' %><small><%= fmtDate(x.started_at) %></small></li><% }) %>
+            </ul>
+          <% } %>
+        </div>
+      <% } %>
+    </div>
+
+    <% if (isIT && !incident && !t.incident_id && t.status !== 'Çözüldü') { %>
+    <div class="card">
+      <h2><%= __('📣 Geniş çaplı sorun mu?') %></h2>
+      <details>
+        <summary class="linkbtn" style="font-size:.88rem"><%= __('Olay olarak işaretle') %></summary>
+        <form method="post" action="/tickets/<%= t.id %>/incident" class="form" style="margin-top:.5rem">
+          <label class="field"><span><%= __('Olay başlığı') %></span><input name="title" maxlength="150" value="<%= t.title %>"></label>
+          <label class="field"><span><%= __('Kapsam') %></span>
+            <select name="scope"><option value="location"><%= t.location ? t.location + ' (bu lokasyon)' : 'Bu lokasyon' %></option><option value="all"><%= __('Tüm lokasyonlar') %></option></select></label>
+          <label class="field"><span><%= __('Anahtar kelimeler') %> <small><%= __('(virgülle; boşsa başlıktan)') %></small></span><input name="keywords" maxlength="300" placeholder="<%= __('internet, wifi, bağlantı') %>"></label>
+          <label class="checkbox"><input type="checkbox" name="same_category" checked> Sadece aynı kategori (<%= t.category %>)</label>
+          <button class="btn primary small" type="submit"><%= __('Olayı başlat') %></button>
+          <small class="muted" style="display:block;margin-top:.4rem"><%= __('Herkese üst bantta duyurulur; son 24 saatteki ve yeni gelen benzer talepler bu talebe bağlanır.') %></small>
+        </form>
+      </details>
+    </div>
+    <% } %>
+
     <% if (isIT || isManager) { %>
     <div class="card" id="ownerAssets">
-      <h2>Zimmetli cihazlar</h2>
+      <h2><%= __('Zimmetli cihazlar') %></h2>
       <% if (!ownerAssets.length) { %>
-        <p class="muted">Talep sahibine zimmetli cihaz kaydı yok.</p>
+        <p class="muted"><%= __('Talep sahibine zimmetli cihaz kaydı yok.') %></p>
       <% } else { %>
         <ul class="asset-list">
         <% ownerAssets.forEach(a => { const exp = a.warranty_expiry && new Date(a.warranty_expiry) < new Date(); %>
           <li><b><%= a.name %></b>
-            <small><span class="mono"><%= a.asset_tag %></span> · SN: <span class="mono"><%= a.serial_number || '—' %></span></small>
+            <small><span class="mono"><%= a.asset_tag %></span> <%= __('· SN:') %> <span class="mono"><%= a.serial_number || '—' %></span></small>
             <small><%= a.type %><%= a.status !== 'active' ? ' · ' + a.status : '' %><%= exp ? ' · garanti bitti' : '' %></small></li>
         <% }) %>
         </ul>
@@ -282,22 +371,22 @@
 
     <% if (isIT) { %>
     <div class="card" id="linkedAssets">
-      <h2>Talebe bağlı cihazlar</h2>
-      <% if (!linkedAssets.length) { %><p class="muted">Bağlı cihaz yok.</p><% } else { %>
+      <h2><%= __('Talebe bağlı cihazlar') %></h2>
+      <% if (!linkedAssets.length) { %><p class="muted"><%= __('Bağlı cihaz yok.') %></p><% } else { %>
         <ul class="asset-list">
           <% linkedAssets.forEach(a => { %>
           <li><b><%= a.name %></b><small class="mono"><%= a.asset_tag %></small>
-            <form method="post" action="/tickets/<%= t.id %>/assets/<%= a.id %>/unlink"><button class="linkbtn" type="submit">Kaldır</button></form></li>
+            <form method="post" action="/tickets/<%= t.id %>/assets/<%= a.id %>/unlink"><button class="linkbtn" type="submit"><%= __('Kaldır') %></button></form></li>
           <% }) %>
         </ul>
       <% } %>
       <form method="post" action="/tickets/<%= t.id %>/assets" class="link-asset">
-        <select name="asset_id" required aria-label="Cihaz seç">
-          <option value="">Zimmetli cihaz seçin…</option>
+        <select name="asset_id" required aria-label="<%= __('Cihaz seç') %>">
+          <option value=""><%= __('Zimmetli cihaz seçin…') %></option>
           <% ownerAssets.forEach(a => { %><option value="<%= a.id %>">★ <%= a.asset_tag %> · <%= a.name %></option><% }) %>
           <% allAssets.filter(a => !ownerAssets.some(o => o.id === a.id)).forEach(a => { %><option value="<%= a.id %>"><%= a.asset_tag %> · <%= a.name %></option><% }) %>
         </select>
-        <button class="btn small" type="submit">Bağla</button>
+        <button class="btn small" type="submit"><%= __('Bağla') %></button>
       </form>
     </div>
     <% } %>
@@ -307,18 +396,18 @@
       <h2>Bağlı talepler <% if (children.length) { %><span class="badge"><%= children.length %></span><% } %></h2>
       <% if (children.length) { %>
         <ul class="kb-related"><% children.forEach(c => { %><li><a href="/tickets/<%= c.id %>"><%= code(c.id) %> · <%= c.title %></a><br><small class="muted"><%= c.requester %><%= c.location ? ' · ' + c.location : '' %></small> <span class="tag st-<%= slug(c.status) %>"><%= c.status %></span></li><% }) %></ul>
-        <p class="muted" style="font-size:.82rem">Bu talep çözülünce bağlı talepler de otomatik çözülür.</p>
-      <% } else if (!t.parent_ticket_id) { %><p class="muted">Bağlı talep yok.</p><% } %>
+        <p class="muted" style="font-size:.82rem"><%= __('Bu talep çözülünce bağlı talepler de otomatik çözülür.') %></p>
+      <% } else if (!t.parent_ticket_id) { %><p class="muted"><%= __('Bağlı talep yok.') %></p><% } %>
       <% if (isIT) { %>
         <% if (t.parent_ticket_id) { %>
-          <form method="post" action="/tickets/<%= t.id %>/unlink"><button class="btn small" type="submit">Ana talepten ayır</button></form>
+          <form method="post" action="/tickets/<%= t.id %>/unlink"><button class="btn small" type="submit"><%= __('Ana talepten ayır') %></button></form>
         <% } else { %>
           <form method="post" action="/tickets/<%= t.id %>/link" class="link-ticket" data-confirm-merge>
-            <input name="parent" required placeholder="Ana talep no (TM-0012)" aria-label="Ana talep numarası">
-            <select name="mode" aria-label="İşlem"><option value="link">Bağla</option><option value="merge">Birleştir ve kapat</option></select>
-            <button class="btn small" type="submit">Uygula</button>
+            <input name="parent" required placeholder="<%= __('Ana talep no (TM-0012)') %>" aria-label="<%= __('Ana talep numarası') %>">
+            <select name="mode" aria-label="<%= __('İşlem') %>"><option value="link"><%= __('Bağla') %></option><option value="merge"><%= __('Birleştir ve kapat') %></option></select>
+            <button class="btn small" type="submit"><%= __('Uygula') %></button>
           </form>
-          <p class="muted" style="font-size:.8rem;margin-top:.4rem">Aynı sorun için açılmış talepleri tek ana talep altında toplayın.</p>
+          <p class="muted" style="font-size:.8rem;margin-top:.4rem"><%= __('Aynı sorun için açılmış talepleri tek ana talep altında toplayın.') %></p>
         <% } %>
       <% } %>
     </div>
@@ -326,15 +415,15 @@
 
     <% if (related.length) { %>
     <div class="card">
-      <h2>İlgili dokümanlar</h2>
+      <h2><%= __('İlgili dokümanlar') %></h2>
       <ul class="kb-related"><% related.forEach(a => { %><li><a href="/kb/<%= encodeURIComponent(a.slug) %>" target="_blank"><%= a.title %></a></li><% }) %></ul>
     </div>
     <% } %>
 
     <% if (similar.length) { %>
     <div class="card">
-      <h2>Benzer talepler</h2>
-      <ul class="kb-related"><% similar.forEach(s => { %><li><a href="/tickets/<%= s.id %>"><%= code(s.id) %> · <%= s.title %></a> <span class="tag st-<%= slug(s.status) %>"><%= s.status %></span></li><% }) %></ul>
+      <h2><%= __('Benzer talepler') %></h2>
+      <ul class="kb-related"><% similar.forEach(s => { %><li><a href="/tickets/<%= s.id %>"><%= code(s.id) %> · <%= s.title %></a> <span class="tag st-<%= slug(s.status) %>"><%= __(s.status) %></span></li><% }) %></ul>
     </div>
     <% } %>
   </aside>
@@ -344,27 +433,49 @@
 <div id="timeTrackerModal" class="modal" role="dialog" aria-modal="true" aria-labelledby="ttTitle">
   <div class="modal-content">
     <div class="modal-header">
-      <h3 id="ttTitle">Zaman ekle</h3>
-      <button class="modal-close" type="button" onclick="closeTimeTracker()" aria-label="Kapat">×</button>
+      <h3 id="ttTitle"><%= __('Zaman ekle') %></h3>
+      <button class="modal-close" type="button" onclick="closeTimeTracker()" aria-label="<%= __('Kapat') %>">×</button>
     </div>
     <form id="timeTrackerForm">
-      <label class="field"><span>Süre (dakika) <strong>*</strong></span><input type="number" name="minutes" min="1" max="1440" required></label>
-      <label class="field"><span>Açıklama</span><textarea name="description" rows="3" placeholder="Ne yapıldı?"></textarea></label>
-      <label class="checkbox"><input type="checkbox" name="billable"> <span>Faturalandırılabilir</span></label>
+      <label class="field"><span><%= __('Süre (dakika)') %> <strong>*</strong></span><input type="number" name="minutes" min="1" max="1440" required></label>
+      <label class="field"><span><%= __('Açıklama') %></span><textarea name="description" rows="3" placeholder="<%= __('Ne yapıldı?') %>"></textarea></label>
+      <label class="checkbox"><input type="checkbox" name="billable"> <span><%= __('Faturalandırılabilir') %></span></label>
       <div class="modal-actions">
-        <button type="submit" class="btn primary">Kaydet</button>
-        <button type="button" class="btn ghost" onclick="closeTimeTracker()">İptal</button>
+        <button type="submit" class="btn primary"><%= __('Kaydet') %></button>
+        <button type="button" class="btn ghost" onclick="closeTimeTracker()"><%= __('İptal') %></button>
       </div>
     </form>
   </div>
 </div>
 <% } %>
 
+<script src="/recorder.js"></script>
 <script>
 const ticketId = <%= t.id %>;
 const isIT = <%= isIT ? 'true' : 'false' %>;
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const fmt = d => new Date(d).toLocaleString('tr-TR', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' });
+
+document.querySelectorAll('[data-copy]').forEach(b => b.addEventListener('click', async () => {
+  try { await navigator.clipboard.writeText(b.dataset.copy); b.textContent = '✓ Kopyalandı'; setTimeout(() => { b.textContent = '📋 Kopyala'; }, 1500); }
+  catch (e) { window.prompt('Kopyalayın:', b.dataset.copy); }
+}));
+document.querySelectorAll('[data-since]').forEach(el => {
+  const t0 = new Date(el.dataset.since).getTime();
+  const tick = () => { const s = Math.max(0, Math.floor((Date.now() - t0) / 1000)); el.textContent = Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
+  tick(); setInterval(tick, 1000);
+});
+document.querySelectorAll('.stars input').forEach(r => r.addEventListener('change', () => {
+  const box = document.getElementById('lowReason'); if (box) box.hidden = Number(r.value) > 2;
+}));
+if (window.TMRecorder) TMRecorder.mount(document.getElementById('chatRecorder'), file => {
+  const input = document.getElementById('chatFiles');
+  const dt = new DataTransfer();
+  Array.from(input.files).forEach(f => dt.items.add(f));
+  dt.items.add(file);
+  input.files = dt.files;
+  input.dispatchEvent(new Event('change'));
+});
 
 document.querySelectorAll('[data-confirm-merge]').forEach(f => f.addEventListener('submit', e => {
   if (f.mode.value === 'merge' && !confirm('Bu talep ana talebe birleştirilip kapatılacak. Devam edilsin mi?')) e.preventDefault();
