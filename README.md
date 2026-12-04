@@ -416,3 +416,21 @@ Eski birim hesapları (`it`, `depo`, `muhasebe`, `ik`, `magaza`, `yonetici`, `ad
 - **Zimmet devir geçmişi ve tutanağı:** Zimmetli kişi değişince geçmişe yazılır. Her cihaz için yazdırılabilir zimmet tutanağı var (📄); tarayıcıdan PDF olarak kaydedilebilir.
 - **Mağaza raporu:** Panelin altında aylık lokasyon tablosu, cihaz tipi ve sorun dağılımı, ayrıca "Aylık Excel" indirme bağlantısı.
 - **E-postadan talep:** `INBOUND_EMAIL_TOKEN` tanımlayın. Gelen e-postayı `POST https://<site>/inbound/email?token=<token>` adresine JSON (`from`, `subject`, `text`) ya da Mailgun/SendGrid formatında iletin. Gönderen bir kullanıcının e-postasıyla eşleşirse talep o kişi adına açılır. Konuda `[TM-0012]` geçerse e-posta mevcut talebe yanıt olarak eklenir.
+
+### 3. paket: iş akışı ve güvenlik
+
+| Özellik | Nerede | Ayar |
+|---|---|---|
+| QR etiket ile talep | Zimmet → 🏷️ QR etiketleri (yazdır). Okutunca cihaz seçili talep formu açılır | `APP_URL` (QR'daki adres) |
+| Telefona yüklenebilir uygulama (PWA) | Tarayıcı menüsü → "Ana ekrana ekle" | — |
+| Anlık bildirim | Profilim → Telefon bildirimleri | `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` (`npx web-push generate-vapid-keys`), isteğe bağlı `VAPID_SUBJECT` |
+| Talep şablonları + kontrol listesi | Yeni talep ekranının üstünde; Yönetim → Talep şablonları | — |
+| Otomatik atama | Yönetim → Otomatik atama (kural / iş yükü / sırayla / kapalı) | — |
+| Kanban panosu | Üst menü → Pano (IT) | — |
+| Nöbet | Yönetim → Nöbet. Mesai dışı acil talepler nöbetçiye bildirilir | — |
+| Uzman performansı | Panel → Uzman performansı | — |
+| Garanti ve lisans takibi | Zimmet → 🔑 Lisanslar. 30 gün kala IT'ye uyarı | — |
+| Onay akışı | "Satın Alma" kategorisi ve "Yeni cihaz talebi" şablonu birim yöneticisi onayına düşer | Kategoride `requires_approval` |
+| Microsoft 365 ile giriş | Giriş ekranında "Microsoft hesabıyla giriş" | `MS_CLIENT_ID`, `MS_CLIENT_SECRET`, `MS_TENANT_ID`, isteğe bağlı `MS_AUTO_CREATE=true`. Azure'da yönlendirme adresi: `https://<site>/auth/microsoft/callback` |
+| İki adımlı doğrulama | Profilim → 2FA (Authenticator uygulaması) | — |
+| Yedek | Yönetim → Yedek (her gece 03.00, son 7 yedek; elle indirme) | — |

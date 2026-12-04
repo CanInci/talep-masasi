@@ -20,6 +20,13 @@
 
 <% if (msg) { %><div class="flash" role="status"><%= msg %></div><% } %>
 
+<% if (pendingApprovals.length) { %>
+<section class="card approval-list">
+  <h2>✋ Onayınızı bekleyen talepler <span class="badge"><%= pendingApprovals.length %></span></h2>
+  <ul class="kb-related"><% pendingApprovals.forEach(p => { %><li><a href="/tickets/<%= p.id %>"><%= code(p.id) %> · <%= p.title %></a> <small class="muted">— <%= p.requester %><%= p.department ? ' · ' + p.department : '' %></small></li><% }) %></ul>
+</section>
+<% } %>
+
 <% pendingRating.forEach(r => { %>
   <div class="flash warning">⭐ <a href="/tickets/<%= r.id %>"><%= code(r.id) %> · <%= r.title %></a> çözüldü. Sorununuz giderildiyse lütfen onaylayıp değerlendirin.</div>
 <% }) %>
@@ -116,7 +123,7 @@
       <td data-label="Konu" class="subject"><a href="/tickets/<%= t.id %>"><%= t.title %></a><small><%= t.requester %><%= t.location ? ' · ' + t.location : '' %></small></td>
       <td data-label="Kategori"><%= t.category %></td>
       <td data-label="Öncelik"><span class="tag pr-<%= slug(t.priority) %>"><i class="dot"></i><%= t.priority %></span></td>
-      <td data-label="Durum"><span class="tag st-<%= slug(t.status) %>"><i class="dot"></i><%= t.status %></span></td>
+      <td data-label="Durum"><span class="tag st-<%= slug(t.status) %>"><i class="dot"></i><%= t.status %></span><% if (t.approval_status === 'pending') { %> <span class="chip">✋ Onay</span><% } %></td>
       <td data-label="Sorumlu"><% if (t.assignee_name) { %><span class="who"><i class="av"><%= initials(t.assignee_name) %></i><%= t.assignee_name %></span><% } else { %><span class="muted">Atanmadı</span><% } %></td>
       <td data-label="Tarih"><%= fmtDate(t.created_at) %></td>
     </tr>

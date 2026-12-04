@@ -39,6 +39,23 @@
 <% if (err) { %><div class="flash error" role="alert"><%= { rating: 'Lütfen 1-5 arası bir puan seçin.', parent: 'Ana talep bulunamadı. Talep numarasını kontrol edin (örn. TM-0012).', loop: 'Bu talep zaten seçtiğiniz talebin ana talebi.' }[err] || 'İşlem yapılamadı.' %></div><% } %>
 <% if (parent) { %><div class="flash">🔗 Bu talep <a href="/tickets/<%= parent.id %>"><%= code(parent.id) %> · <%= parent.title %></a> ana talebine bağlı<%= parent.status === 'Çözüldü' ? ' (çözüldü)' : '' %>.</div><% } %>
 
+<% if (t.approval_status === 'pending') { %>
+  <div class="flash warning approval-box">
+    <div>✋ <b>Yönetici onayı bekleniyor.</b> Onaylanınca IT ekibine iletilir ve SLA süresi başlar.</div>
+    <% if (canApprove) { %>
+    <form method="post" action="/tickets/<%= t.id %>/approve" class="approval-form">
+      <input name="note" maxlength="500" placeholder="Not (isteğe bağlı)">
+      <button class="btn primary" name="decision" value="approve">✓ Onayla</button>
+      <button class="btn danger" name="decision" value="reject">✕ Reddet</button>
+    </form>
+    <% } %>
+  </div>
+<% } else if (t.approval_status === 'approved' && approver) { %>
+  <div class="flash">✅ <%= approver.full_name %> tarafından onaylandı · <%= fmtDate(t.approved_at) %></div>
+<% } else if (t.approval_status === 'rejected' && approver) { %>
+  <div class="flash error">❌ <%= approver.full_name %> tarafından reddedildi · <%= fmtDate(t.approved_at) %></div>
+<% } %>
+
 <div class="detail-layout">
   <div class="detail-main">
     <% if (isRequester && t.status === 'Çözüldü' && !t.closed_at) { %>
@@ -77,6 +94,32 @@
       </dl>
       <% } %>
     </section>
+
+    <% if (tasks.length || isIT) { const done = tasks.filter(k => k.is_done).length; %>
+    <section class="card" id="tasks">
+      <h2>Kontrol listesi <% if (tasks.length) { %><span class="badge"><%= done %>/<%= tasks.length %></span><% } %></h2>
+      <% if (tasks.length) { %>
+        <div class="progress"><i style="width:<%= Math.round(done / tasks.length * 100) %>%"></i></div>
+        <ul class="task-list">
+          <% tasks.forEach(k => { %>
+          <li class="<%= k.is_done ? 'done' : '' %>">
+            <% if (isIT) { %>
+              <form method="post" action="/tickets/<%= t.id %>/tasks/<%= k.id %>/toggle" class="task-toggle"><button type="submit" class="task-check" aria-label="Tamamlandı işaretle"><%= k.is_done ? '☑' : '☐' %></button></form>
+            <% } else { %><span class="task-check"><%= k.is_done ? '☑' : '☐' %></span><% } %>
+            <span class="task-text"><%= k.text %><% if (k.is_done && k.done_by_name) { %><small><%= k.done_by_name %> · <%= fmtDate(k.done_at) %></small><% } %></span>
+            <% if (isIT) { %><form method="post" action="/tickets/<%= t.id %>/tasks/<%= k.id %>/delete"><button class="linkbtn" type="submit" title="Sil">✕</button></form><% } %>
+          </li>
+          <% }) %>
+        </ul>
+      <% } else { %><p class="muted">Henüz madde yok.</p><% } %>
+      <% if (isIT) { %>
+      <form method="post" action="/tickets/<%= t.id %>/tasks" class="inline-form" style="margin-top:.6rem">
+        <input name="text" maxlength="200" required placeholder="Yeni madde ekle (örn. Yazıcı sürücüsü güncellendi)">
+        <button class="btn small" type="submit">Ekle</button>
+      </form>
+      <% } %>
+    </section>
+    <% } %>
 
     <!-- Ekler -->
     <section class="card" id="attachmentsSection">

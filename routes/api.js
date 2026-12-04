@@ -272,7 +272,7 @@ function createAPIRoutes(pool, ctx) {
   // ============ KULLANICILAR / UZMANLAR / DEPARTMAN / LOKASYON ============
   router.get('/users', requireIT, h(async (req, res) => {
     const r = await pool.query(
-      `SELECT id, username, full_name, title, email, role, department, location, COALESCE(is_active, TRUE) AS is_active, last_login
+      `SELECT id, username, full_name, title, email, role, department, location, COALESCE(is_active, TRUE) AS is_active, last_login, totp_enabled
        FROM users ORDER BY full_name`);
     res.json(r.rows);
   }));
@@ -308,6 +308,9 @@ function createAPIRoutes(pool, ctx) {
       [role, str(req.body.department, 50) || null, str(req.body.location, 100) || null, active, str(req.body.title, 80) || null, fullName,
         str(req.body.email, 120).toLowerCase() || null, uid]);
     if (r.rows[0]) await ensureAgent(r.rows[0]);
+    if (req.body.reset_2fa === true || req.body.reset_2fa === 'true') {
+      await pool.query('UPDATE users SET totp_enabled = FALSE, totp_secret = NULL WHERE id = $1', [uid]);
+    }
     if (req.body.password && String(req.body.password).length >= 6) {
       await pool.query('UPDATE users SET password_hash = $1 WHERE id = $2', [hashPassword(String(req.body.password)), uid]);
     }

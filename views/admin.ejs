@@ -14,6 +14,10 @@
   <button class="tab-btn" data-tab="sla">⏱️ SLA</button>
   <button class="tab-btn" data-tab="integrations">🔔 Bildirim entegrasyonları</button>
   <button class="tab-btn" data-tab="announcements">📢 Duyurular</button>
+  <button class="tab-btn" data-tab="tpl">🧩 Talep şablonları</button>
+  <button class="tab-btn" data-tab="assign">🎯 Otomatik atama</button>
+  <button class="tab-btn" data-tab="oncall">🌙 Nöbet</button>
+  <button class="tab-btn" data-tab="backup">💾 Yedek</button>
   <button class="tab-btn" data-tab="users">👥 Kullanıcılar ve roller</button>
   <button class="tab-btn" data-tab="audit">📋 İşlem geçmişi</button>
 </div>
@@ -59,6 +63,42 @@
     <div class="actions"><button class="btn primary">Yayınla</button></div>
   </form>
   <div id="annList" style="margin-top:1rem"></div>
+</section>
+
+<section class="card admin-tab" id="tplTab">
+  <div class="card-header"><h2>Talep şablonları</h2><button class="btn primary" data-open="tpl">+ Yeni şablon</button></div>
+  <p class="muted">Yeni talep ekranının üstünde kart olarak görünür. Şablon seçilince konu, açıklama, kategori ve öncelik dolar; maddeler talepte kontrol listesi olur.</p>
+  <div id="tplList"></div>
+</section>
+
+<section class="card admin-tab" id="assignTab">
+  <div class="card-header"><h2>Otomatik atama</h2></div>
+  <form id="assignForm" class="form">
+    <label class="field"><span>Yöntem</span>
+      <select name="mode">
+        <option value="rule">Kategoriye göre kural (kural yoksa iş yüküne göre)</option>
+        <option value="load">İş yüküne göre (en az açık talebi olan uzman)</option>
+        <option value="round_robin">Sırayla (round-robin)</option>
+        <option value="off">Kapalı (elle atama)</option>
+      </select>
+    </label>
+    <table class="report-table" id="ruleTable"><thead><tr><th>Ana kategori</th><th>Uzman</th></tr></thead><tbody></tbody></table>
+    <div class="actions"><button class="btn primary">Kaydet</button></div>
+  </form>
+</section>
+
+<section class="card admin-tab" id="oncallTab">
+  <div class="card-header"><h2>Nöbet çizelgesi</h2></div>
+  <p class="muted">Mesai dışında (hafta içi 18.00–09.00 ve hafta sonu) açılan <b>Acil</b> talepler o haftanın nöbetçisine anında bildirilir; nöbetçinin adı ve telefonu üst bantta görünür.</p>
+  <div id="oncallList"></div>
+</section>
+
+<section class="card admin-tab" id="backupTab">
+  <div class="card-header"><h2>Yedekleme</h2>
+    <span class="row-actions"><button class="btn" id="backupNow">Şimdi yedek al</button><a class="btn primary" href="/admin/backup">⬇ Yedeği indir</a></span></div>
+  <p class="muted">Her gece 03.00'te otomatik yedek alınır, son 7 yedek saklanır. Yedek; talepleri, mesajları, zimmetleri, dokümanları ve ayarları içerir (parolalar hariç).
+    Ek dosyalarla birlikte almak için <a href="/admin/backup?files=1">dosyalı yedeği indirin</a>. Neon ayrıca veritabanının kendi zaman noktası geri yüklemesini sunar.</p>
+  <div id="backupList"></div>
 </section>
 
 <section class="card admin-tab" id="usersTab">
@@ -148,6 +188,29 @@
   </form>
 </div></div>
 
+<div id="tplModal" class="modal"><div class="modal-content large">
+  <div class="modal-header"><h3>Talep şablonu</h3><button class="modal-close" data-close>×</button></div>
+  <form id="tplForm">
+    <input type="hidden" name="id">
+    <div class="row three">
+      <label class="field"><span>Ad <strong>*</strong></span><input name="name" required maxlength="80"></label>
+      <label class="field"><span>İkon</span><input name="icon" maxlength="8" placeholder="👋"></label>
+      <label class="field"><span>Öncelik</span><select name="priority"><% PRIORITIES.forEach(p => { %><option><%= p %></option><% }) %></select></label>
+    </div>
+    <div class="row two">
+      <label class="field"><span>Ana kategori</span><select name="category_id" id="tplCat"><option value="">—</option></select></label>
+      <label class="field"><span>Alt kategori</span><select name="subcategory_id" id="tplSub"><option value="">—</option></select></label>
+    </div>
+    <label class="field"><span>Kısa açıklama (kartta görünür)</span><input name="description_hint" maxlength="200"></label>
+    <label class="field"><span>Konu <strong>*</strong></span><input name="title" required maxlength="120"></label>
+    <label class="field"><span>Açıklama şablonu</span><textarea name="body" rows="5"></textarea></label>
+    <label class="field"><span>Kontrol listesi (her satır bir madde)</span><textarea name="tasks" rows="6"></textarea></label>
+    <label class="checkbox"><input type="checkbox" name="requires_approval"> Birim yöneticisi onayı gerekir</label>
+    <label class="checkbox"><input type="checkbox" name="is_active" checked> Aktif</label>
+    <div class="modal-actions"><button class="btn primary">Kaydet</button><button type="button" class="btn ghost" data-close>İptal</button></div>
+  </form>
+</div></div>
+
 <div id="userModal" class="modal"><div class="modal-content">
   <div class="modal-header"><h3>Kullanıcı</h3><button class="modal-close" data-close>×</button></div>
   <form id="userForm">
@@ -169,6 +232,7 @@
       <label class="field"><span>Parola <small id="pwHint">(en az 6 karakter)</small></span><input name="password" type="password" minlength="6" autocomplete="new-password"></label>
     </div>
     <label class="checkbox"><input type="checkbox" name="is_active" checked> Hesap aktif</label>
+    <label class="checkbox" id="reset2faRow" hidden><input type="checkbox" name="reset_2fa"> İki adımlı doğrulamayı sıfırla (telefonunu kaybettiyse)</label>
     <div class="modal-actions"><button class="btn primary">Kaydet</button><button type="button" class="btn ghost" data-close>İptal</button></div>
   </form>
 </div></div>
@@ -200,6 +264,7 @@
       document.getElementById('urlHint').textContent = data ? 'Kayıtlı: ' + (data.url_hint || '') + ' — değiştirmek istemiyorsanız boş bırakın' : '';
     }
     if (name === 'user') {
+      document.getElementById('reset2faRow').hidden = !(data && data.totp_enabled);
       f.elements.username.readOnly = Boolean(data);
       f.elements.password.required = !data;
       document.getElementById('pwHint').textContent = data ? '(değiştirmek için doldurun)' : '(en az 6 karakter)';
@@ -355,6 +420,87 @@
     } catch (err) { alert('❌ ' + err.message); }
   });
 
+  // ---- Talep şablonları ----
+  let tplList = [], catTree = [];
+  const fillSub = (sel) => {
+    const main = catTree.find(c => String(c.id) === document.getElementById('tplCat').value);
+    document.getElementById('tplSub').innerHTML = '<option value="">—</option>' + (main ? main.subcategories : []).map(x => `<option value="${x.id}">${esc(x.name)}</option>`).join('');
+    document.getElementById('tplSub').value = sel || '';
+  };
+  document.getElementById('tplCat').addEventListener('change', () => fillSub(''));
+  loaders.tpl = async () => {
+    [tplList, catTree] = await Promise.all([api('/api/templates?all=1'), api('/api/categories')]);
+    document.getElementById('tplCat').innerHTML = '<option value="">—</option>' + catTree.map(c => `<option value="${c.id}">${esc(c.name)}</option>`).join('');
+    document.getElementById('tplList').innerHTML = tplList.map(t => `<div class="admin-row"><span>${esc(t.icon || '📝')} <b>${esc(t.name)}</b>
+      ${t.requires_approval ? '<span class="chip">✋ onaylı</span>' : ''}${t.is_active ? '' : ' <span class="chip">pasif</span>'}
+      <small class="muted">${esc(t.priority)} · ${(t.tasks || []).length} madde · ${esc(t.description_hint || '')}</small></span>
+      <span class="row-actions"><button class="btn ghost small" data-edit-t="${t.id}">Düzenle</button><button class="btn ghost small" data-del-t="${t.id}">Sil</button></span></div>`).join('') || '<p class="muted">Şablon yok.</p>';
+  };
+  document.querySelector('[data-open="tpl"]').addEventListener('click', () => { fillSub(''); });
+  document.getElementById('tplList').addEventListener('click', async e => {
+    const t = e.target.dataset;
+    if (t.editT) {
+      const x = tplList.find(y => y.id === Number(t.editT));
+      open('tpl', { ...x, tasks: (x.tasks || []).join('\n') });
+      document.getElementById('tplCat').value = x.category_id || ''; fillSub(x.subcategory_id || '');
+    }
+    if (t.delT && confirm('Şablon silinsin mi?')) { await api('/api/templates/' + t.delT, 'DELETE'); loaders.tpl(); }
+  });
+  document.getElementById('tplForm').addEventListener('submit', async e => {
+    e.preventDefault();
+    try { await api('/api/templates', 'POST', formJSON(e.target)); close(e.target); loaders.tpl(); } catch (err) { alert(err.message); }
+  });
+
+  // ---- Otomatik atama ----
+  loaders.assign = async () => {
+    const [cfg, cats] = await Promise.all([api('/api/assign-rules'), api('/api/categories')]);
+    const f = document.getElementById('assignForm');
+    f.elements.mode.value = cfg.mode;
+    f.querySelector('tbody').innerHTML = cats.map(c => {
+      const r = cfg.rules.find(x => x.category_id === c.id);
+      return `<tr><td>${esc(c.icon || '')} ${esc(c.name)}</td><td><select data-cat="${c.id}"><option value="">— Kural yok —</option>
+        ${cfg.agents.map(a => `<option value="${a.id}" ${r && r.agent_id === a.id ? 'selected' : ''}>${esc(a.name)}</option>`).join('')}</select></td></tr>`;
+    }).join('');
+  };
+  document.getElementById('assignForm').addEventListener('submit', async e => {
+    e.preventDefault();
+    const rules = Array.from(e.target.querySelectorAll('[data-cat]')).map(s => ({ category_id: s.dataset.cat, agent_id: s.value }));
+    try { await api('/api/assign-rules', 'POST', { mode: e.target.elements.mode.value, rules }); alert('✅ Kaydedildi'); } catch (err) { alert(err.message); }
+  });
+
+  // ---- Nöbet ----
+  loaders.oncall = async () => {
+    const [d, users] = await Promise.all([api('/api/oncall'), api('/api/users')]);
+    const staff = users.filter(u => ['it', 'admin'].includes(u.role) && u.is_active);
+    const weeks = [];
+    const mon = new Date(); mon.setHours(0, 0, 0, 0); mon.setDate(mon.getDate() - ((mon.getDay() + 6) % 7));
+    for (let i = 0; i < 8; i++) { const w = new Date(mon); w.setDate(mon.getDate() + i * 7); weeks.push(w); }
+    const iso = w => `${w.getFullYear()}-${String(w.getMonth() + 1).padStart(2, '0')}-${String(w.getDate()).padStart(2, '0')}`;
+    document.getElementById('oncallList').innerHTML = `<table class="report-table"><thead><tr><th>Hafta</th><th>Nöbetçi</th></tr></thead><tbody>` +
+      weeks.map((w, i) => {
+        const cur = d.weeks.find(x => x.week_start.slice(0, 10) === iso(w));
+        const end = new Date(w); end.setDate(w.getDate() + 6);
+        return `<tr><td>${w.toLocaleDateString('tr-TR', { day: '2-digit', month: 'short' })} – ${end.toLocaleDateString('tr-TR', { day: '2-digit', month: 'short' })}${i === 0 ? ' <b>(bu hafta)</b>' : ''}</td>
+          <td><select data-week="${iso(w)}"><option value="">—</option>${staff.map(u => `<option value="${u.id}" ${cur && cur.user_id === u.id ? 'selected' : ''}>${esc(u.full_name)}</option>`).join('')}</select></td></tr>`;
+      }).join('') + '</tbody></table>';
+  };
+  document.getElementById('oncallList').addEventListener('change', async e => {
+    const w = e.target.dataset.week; if (!w) return;
+    try { await api('/api/oncall', 'POST', { week_start: w, user_id: e.target.value }); } catch (err) { alert(err.message); }
+  });
+
+  // ---- Yedek ----
+  const kb = n => n > 1048576 ? (n / 1048576).toFixed(1) + ' MB' : Math.round(n / 1024) + ' KB';
+  loaders.backup = async () => {
+    const list = await api('/api/backups');
+    document.getElementById('backupList').innerHTML = list.map(b => `<div class="admin-row"><span><b>${new Date(b.created_at).toLocaleString('tr-TR')}</b>
+      <small class="muted">${esc(b.note || '')} · ${kb(b.size_bytes || 0)}</small></span>
+      <span class="row-actions"><a class="btn ghost small" href="/admin/backups/${b.id}">İndir</a></span></div>`).join('') || '<p class="muted">Henüz kayıtlı yedek yok.</p>';
+  };
+  document.getElementById('backupNow').addEventListener('click', async () => {
+    try { const r = await api('/api/backups', 'POST'); alert('✅ Yedek alındı (' + kb(r.size) + ')'); loaders.backup(); } catch (err) { alert(err.message); }
+  });
+
   // ---- Kullanıcılar ----
   let lookupsLoaded = false;
   loaders.users = async () => {
@@ -367,7 +513,7 @@
     state.users = await api('/api/users');
     document.getElementById('userList').innerHTML = `<table class="tickets admin-table"><thead><tr><th>Kullanıcı</th><th>Rol</th><th>Departman</th><th>Lokasyon</th><th>Son giriş</th><th></th></tr></thead><tbody>` +
       state.users.map(u => `<tr class="${u.is_active ? '' : 'inactive'}">
-        <td data-label="Kullanıcı"><b>${esc(u.full_name)}</b><small class="muted"> @${esc(u.username)}${u.title ? ' · ' + esc(u.title) : ''}${u.is_active ? '' : ' · pasif'}</small></td>
+        <td data-label="Kullanıcı"><b>${esc(u.full_name)}</b>${u.totp_enabled ? ' <span class="chip" title="İki adımlı doğrulama açık">🔐 2FA</span>' : ''}<small class="muted"> @${esc(u.username)}${u.title ? ' · ' + esc(u.title) : ''}${u.is_active ? '' : ' · pasif'}</small></td>
         <td data-label="Rol">${esc(ROLES[u.role] || u.role)}</td><td data-label="Departman">${esc(u.department || '—')}</td>
         <td data-label="Lokasyon">${esc(u.location || '—')}</td>
         <td data-label="Son giriş">${u.last_login ? new Date(u.last_login).toLocaleString('tr-TR') : '—'}</td>

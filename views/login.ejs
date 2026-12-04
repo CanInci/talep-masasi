@@ -7,6 +7,8 @@
   <meta name="theme-color" content="#046eda">
   <link rel="stylesheet" href="/style.css">
   <% if (logoFile) { %><link rel="icon" href="/<%= logoFile %>"><% } %>
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="apple-touch-icon" href="/icons/icon-192.png">
 </head>
 <body class="login-page">
   <main class="login-card">
@@ -16,7 +18,27 @@
 
     <% if (error) { %><div class="flash error" role="alert"><%= error %></div><% } %>
 
+    <% const nx = typeof next !== 'undefined' ? next : '/'; const st = typeof step !== 'undefined' ? step : 'password'; %>
+    <% if (st === '2fa') { %>
+    <form method="post" action="/login/2fa" class="login-form">
+      <input type="hidden" name="next" value="<%= nx %>">
+      <p>🔐 Authenticator uygulamanızdaki <b>6 haneli kodu</b> girin.</p>
+      <label class="field">
+        <span>Doğrulama kodu</span>
+        <input name="code" inputmode="numeric" pattern="[0-9 ]{6,7}" maxlength="7" autocomplete="one-time-code" required autofocus>
+      </label>
+      <button class="btn primary wide" type="submit">Doğrula</button>
+      <p style="margin-top:.8rem"><a href="/login">← Geri dön</a></p>
+    </form>
+    <% } else { %>
+    <% if (msLogin()) { %>
+      <a class="btn wide ms-btn" href="/auth/microsoft?next=<%= encodeURIComponent(nx) %>">
+        <svg width="18" height="18" viewBox="0 0 21 21" aria-hidden="true"><rect x="1" y="1" width="9" height="9" fill="#f25022"/><rect x="11" y="1" width="9" height="9" fill="#7fba00"/><rect x="1" y="11" width="9" height="9" fill="#00a4ef"/><rect x="11" y="11" width="9" height="9" fill="#ffb900"/></svg>
+        Microsoft hesabıyla giriş</a>
+      <p class="login-or"><span>veya</span></p>
+    <% } %>
     <form method="post" action="/login" class="login-form">
+      <input type="hidden" name="next" value="<%= nx %>">
       <label class="field">
         <span>Kullanıcı adı</span>
         <input name="username" value="<%= username %>" autocomplete="username" autocapitalize="none" required autofocus>
@@ -27,8 +49,9 @@
       </label>
       <button class="btn primary wide" type="submit">Giriş yap</button>
     </form>
+    <% } %>
 
-    <% if (demo.length) { %>
+    <% if (demo.length && (typeof step === 'undefined' || step !== '2fa')) { %>
     <div class="demo">
       <h2>Örnek hesaplar <small>(sunum modu)</small></h2>
       <% demo.forEach(d => { %>

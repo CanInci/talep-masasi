@@ -10,6 +10,8 @@ const audit = require('./lib/audit');
 const webhooks = require('./lib/webhooks');
 const kb = require('./lib/knowledge-base');
 const markdown = require('./lib/markdown');
+const push = require('./lib/push');
+const features2 = require('./routes/features2');
 
 const STATUSES = ['Açık', 'İşlemde', 'Bilgi Bekleniyor', 'Çözüldü'];
 const PRIORITIES = ['Düşük', 'Orta', 'Yüksek', 'Acil'];
@@ -117,7 +119,7 @@ function createApp(pool, opts = {}) {
   app.use(wrap(async (req, res, next) => {
     req.user = null;
     const payload = auth.unsign(auth.parseCookies(req.headers.cookie).sid, secret);
-    if (payload) {
+    if (payload && payload.uid && !payload.stage && !payload.state) {
       const r = await pool.query(
         'SELECT id, username, full_name, role, title, department, location, COALESCE(is_active, TRUE) AS is_active FROM users WHERE id = $1',
         [payload.uid]);
@@ -145,28 +147,97 @@ function createApp(pool, opts = {}) {
     return a.n >= 8;
   };
 
+  const safeNext = n => (typeof n === 'string' && /^\/(?!\/)[^\s]*$/.test(n) && !n.startsWith('/login') ? n : '/');
+  const startSession = (req, res, u, next) => {
+    pool.query('UPDATE users SET last_login = NOW() WHERE id = $1', [u.id]).catch(() => {});
+    const token = auth.sign({ uid: u.id, exp: Date.now() + SESSION_HOURS * 3600 * 1000 }, secret);
+    if (auth.parseCookies(req.headers.cookie).pre) res.clearCookie('pre', { path: '/' });
+    res.cookie('sid', token, { httpOnly: true, sameSite: 'lax', secure: req.secure, maxAge: SESSION_HOURS * 3600 * 1000, path: '/' });
+    res.redirect(safeNext(next));
+  };
+  const msEnabled = () => Boolean(process.env.MS_CLIENT_ID && process.env.MS_CLIENT_SECRET);
+  app.locals.msLogin = msEnabled;
+  const fail = req => { const a = attempts.get(req.ip) || { n: 0, first: Date.now() }; a.n += 1; attempts.set(req.ip, a); };
+
   app.get('/login', (req, res) => {
-    if (req.user) return res.redirect('/');
-    res.render('login', { error: null, username: '' });
+    if (req.user) return res.redirect(safeNext(req.query.next));
+    res.render('login', { error: req.query.err || null, username: '', next: safeNext(req.query.next), step: 'password' });
   });
 
   app.post('/login', wrap(async (req, res) => {
+    const next = safeNext(req.body.next);
     if (blocked(req.ip)) {
-      return res.status(429).render('login', { error: 'Çok fazla hatalı deneme. 10 dakika sonra tekrar deneyin.', username: '' });
+      return res.status(429).render('login', { error: 'Çok fazla hatalı deneme. 10 dakika sonra tekrar deneyin.', username: '', next, step: 'password' });
     }
     const username = clean(req.body.username, 40).toLowerCase();
     const r = await pool.query('SELECT * FROM users WHERE username = $1', [username]);
     const u = r.rows[0];
     if (!u || u.is_active === false || !auth.verifyPassword(req.body.password, u.password_hash)) {
-      const a = attempts.get(req.ip) || { n: 0, first: Date.now() };
-      a.n += 1; attempts.set(req.ip, a);
-      return res.status(401).render('login', { error: 'Kullanıcı adı veya parola hatalı.', username });
+      fail(req);
+      return res.status(401).render('login', { error: 'Kullanıcı adı veya parola hatalı.', username, next, step: 'password' });
     }
     attempts.delete(req.ip);
-    pool.query('UPDATE users SET last_login = NOW() WHERE id = $1', [u.id]).catch(() => {});
-    const token = auth.sign({ uid: u.id, exp: Date.now() + SESSION_HOURS * 3600 * 1000 }, secret);
-    res.cookie('sid', token, { httpOnly: true, sameSite: 'lax', secure: req.secure, maxAge: SESSION_HOURS * 3600 * 1000, path: '/' });
-    res.redirect('/');
+    // İki adımlı doğrulama açıksa önce kod istenir
+    if (u.totp_enabled && u.totp_secret) {
+      const pre = auth.sign({ uid: u.id, stage: '2fa', exp: Date.now() + 5 * 60 * 1000 }, secret);
+      res.cookie('pre', pre, { httpOnly: true, sameSite: 'lax', secure: req.secure, maxAge: 5 * 60 * 1000, path: '/' });
+      return res.render('login', { error: null, username, next, step: '2fa' });
+    }
+    startSession(req, res, u, next);
+  }));
+
+  app.post('/login/2fa', wrap(async (req, res) => {
+    const next = safeNext(req.body.next);
+    const p = auth.unsign(auth.parseCookies(req.headers.cookie).pre, secret);
+    if (!p || p.stage !== '2fa') return res.redirect('/login?err=' + encodeURIComponent('Oturum süresi doldu, tekrar giriş yapın.'));
+    if (blocked(req.ip)) return res.status(429).render('login', { error: 'Çok fazla hatalı deneme. 10 dakika sonra tekrar deneyin.', username: '', next, step: '2fa' });
+    const u = (await pool.query('SELECT * FROM users WHERE id = $1', [p.uid])).rows[0];
+    if (!u || !require('./lib/totp').verify(u.totp_secret, req.body.code)) {
+      fail(req);
+      return res.status(401).render('login', { error: 'Doğrulama kodu hatalı.', username: '', next, step: '2fa' });
+    }
+    attempts.delete(req.ip);
+    startSession(req, res, u, next);
+  }));
+
+  // ---- Microsoft 365 ile giriş (Azure AD / Entra ID, OpenID Connect) ----
+  const msRedirect = req => (process.env.APP_URL || `${req.protocol}://${req.get('host')}`) + '/auth/microsoft/callback';
+  app.get('/auth/microsoft', (req, res) => {
+    if (!msEnabled()) return res.redirect('/login');
+    const state = crypto.randomBytes(16).toString('hex');
+    res.cookie('msst', auth.sign({ state, next: safeNext(req.query.next), exp: Date.now() + 10 * 60 * 1000 }, secret),
+      { httpOnly: true, sameSite: 'lax', secure: req.secure, maxAge: 10 * 60 * 1000, path: '/' });
+    const q = new URLSearchParams({ client_id: process.env.MS_CLIENT_ID, response_type: 'code', redirect_uri: msRedirect(req),
+      response_mode: 'query', scope: 'openid profile email', state, prompt: 'select_account' });
+    res.redirect(`https://login.microsoftonline.com/${process.env.MS_TENANT_ID || 'organizations'}/oauth2/v2.0/authorize?${q}`);
+  });
+  app.get('/auth/microsoft/callback', wrap(async (req, res) => {
+    const st = auth.unsign(auth.parseCookies(req.headers.cookie).msst, secret);
+    res.clearCookie('msst', { path: '/' });
+    const back = msg => res.redirect('/login?err=' + encodeURIComponent(msg));
+    if (!msEnabled() || !st || st.state !== req.query.state) return back('Microsoft girişi doğrulanamadı, tekrar deneyin.');
+    if (req.query.error || !req.query.code) return back('Microsoft girişi iptal edildi.');
+    const tr = await fetch(`https://login.microsoftonline.com/${process.env.MS_TENANT_ID || 'organizations'}/oauth2/v2.0/token`, {
+      method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams({ client_id: process.env.MS_CLIENT_ID, client_secret: process.env.MS_CLIENT_SECRET, grant_type: 'authorization_code',
+        code: String(req.query.code), redirect_uri: msRedirect(req), scope: 'openid profile email' })
+    });
+    const tok = await tr.json().catch(() => ({}));
+    if (!tr.ok || !tok.id_token) return back('Microsoft girişi başarısız oldu.');
+    // id_token doğrudan Microsoft'un token uç noktasından TLS ile alındı (OIDC: imza doğrulaması gerekmez)
+    const claims = JSON.parse(Buffer.from(tok.id_token.split('.')[1], 'base64url').toString());
+    if (process.env.MS_TENANT_ID && claims.tid && claims.tid !== process.env.MS_TENANT_ID) return back('Bu Microsoft hesabı şirket dizininde değil.');
+    const email = String(claims.email || claims.preferred_username || '').toLowerCase();
+    let u = (await pool.query('SELECT * FROM users WHERE ms_oid = $1 OR (LOWER(email) = $2 AND $2 <> \'\') ORDER BY (ms_oid = $1) DESC LIMIT 1', [claims.oid || '-', email])).rows[0];
+    if (!u && process.env.MS_AUTO_CREATE === 'true' && email) {
+      const uname = email.split('@')[0].replace(/[^a-z0-9._-]/g, '').slice(0, 40) || 'kullanici' + Date.now();
+      u = (await pool.query(`INSERT INTO users (username, full_name, email, role, password_hash, ms_oid) VALUES ($1,$2,$3,'user',$4,$5)
+        ON CONFLICT (username) DO NOTHING RETURNING *`, [uname, String(claims.name || uname).slice(0, 80), email, auth.hashPassword(crypto.randomBytes(24).toString('hex')), claims.oid || null])).rows[0];
+    }
+    if (!u) return back(`${email || 'Bu hesap'} için Ticket Sistemi hesabı yok. IT ekibine başvurun.`);
+    if (u.is_active === false) return back('Hesabınız pasif. IT ekibine başvurun.');
+    if (claims.oid && !u.ms_oid) await pool.query('UPDATE users SET ms_oid = $1 WHERE id = $2', [claims.oid, u.id]);
+    startSession(req, res, u, st.next);
   }));
 
   app.post('/logout', (req, res) => {
@@ -185,7 +256,7 @@ function createApp(pool, opts = {}) {
   app.use((req, res, next) => {
     if (req.user) return next();
     if (req.path.startsWith('/api/')) return res.status(401).json({ error: 'Giriş gerekli' });
-    if (req.method === 'GET') return res.redirect('/login');
+    if (req.method === 'GET') return res.redirect('/login' + (req.originalUrl && req.originalUrl !== '/' ? '?next=' + encodeURIComponent(req.originalUrl) : ''));
     return res.status(401).send('Giriş gerekli');
   });
 
@@ -202,8 +273,12 @@ function createApp(pool, opts = {}) {
       annCache = { at: Date.now(), rows: r.rows };
     }
     res.locals.announcements = annCache.rows;
+    if (Date.now() - oncallCache.at > 60000) oncallCache = { at: Date.now(), user: await features2.currentOncall(pool).catch(() => null) };
+    res.locals.oncall = oncallCache.user;
     next();
   }));
+  let oncallCache = { at: 0, user: null };
+  const clearOncallCache = () => { oncallCache = { at: 0, user: null }; };
 
   const deny = (req, res) => (req.path.startsWith('/api/') || req.xhr)
     ? res.status(403).json({ error: 'Yetki yok' }) : res.status(403).render('403');
@@ -259,11 +334,12 @@ function createApp(pool, opts = {}) {
   const itUserIds = async () => (await pool.query(
     `SELECT id FROM users WHERE role IN ('it','admin') AND COALESCE(is_active, TRUE)`)).rows.map(r => r.id);
   const notify = async (ids, ticketId, text, exceptId) => {
-    for (const id of new Set(ids)) {
-      if (id && id !== exceptId) {
-        await pool.query('INSERT INTO notifications (user_id, ticket_id, text) VALUES ($1,$2,$3)', [id, ticketId, text.slice(0, 200)]);
-      }
+    const targets = [...new Set(ids)].filter(id => id && id !== exceptId);
+    for (const id of targets) {
+      await pool.query('INSERT INTO notifications (user_id, ticket_id, text) VALUES ($1,$2,$3)', [id, ticketId, text.slice(0, 200)]);
     }
+    // Telefona / masaüstüne anlık bildirim (abonelik varsa)
+    if (targets.length) push.sendToUsers(pool, targets, { body: text, url: ticketId ? '/tickets/' + ticketId : '/' }).catch(() => {});
   };
   // Talebi ilgilendiren uzmanlar: sorumlu atanmışsa o, değilse tüm IT
   const agentAudience = async t => (t.assignee_user_id ? [t.assignee_user_id] : await itUserIds());
@@ -408,7 +484,11 @@ function createApp(pool, opts = {}) {
     const pendingRating = agent ? [] : (await pool.query(
       `SELECT id, title FROM tickets WHERE status = 'Çözüldü' AND closed_at IS NULL AND (created_by = $1 OR requester = $2) ORDER BY resolved_at DESC LIMIT 3`,
       [req.user.id, req.user.full_name])).rows;
+    const pendingApprovals = ['admin', 'manager'].includes(req.user.role) ? (await pool.query(
+      `SELECT id, title, requester, department FROM tickets WHERE approval_status = 'pending' ${req.user.role === 'manager' ? 'AND department = $1' : ''} ORDER BY id`,
+      req.user.role === 'manager' ? [req.user.department || ''] : [])).rows : [];
     res.render('index', {
+      pendingApprovals,
       pendingRating,
       myAssets: await myAssets(req.user.id),
       tickets: list.rows, stats, urgent: Number(urgent.rows[0].n), unassigned, f,
@@ -424,8 +504,28 @@ function createApp(pool, opts = {}) {
   const myAssets = userId => pool.query(
     `SELECT id, asset_tag, name, type, serial_number FROM assets WHERE assigned_to = $1 ORDER BY type, name`, [userId]).then(r => r.rows);
 
+  // QR etiketinden gelince (/q/ETIKET → ?asset=ID) cihaz, lokasyon ve kategori önceden seçilir
+  const TYPE_CAT = { POS: ['Donanım', 'POS Cihazı'], Printer: ['Donanım', 'Yazıcı'], Laptop: ['Donanım', 'Bilgisayar'], Desktop: ['Donanım', 'Bilgisayar'],
+    Monitor: ['Donanım', 'Monitör'], Network: ['Ağ/İnternet', null], 'Barkod Okuyucu': ['Donanım', null] };
   app.get('/tickets/new', wrap(async (req, res) => {
-    res.render('form', { mode: 'new', t: { priority: 'Orta', location: req.user.location || '' }, errors: {}, myAssets: await myAssets(req.user.id), people: await peopleList(req.user) });
+    const t = { priority: 'Orta', location: req.user.location || '' };
+    let mine = await myAssets(req.user.id), preAsset = null;
+    if (/^\d+$/.test(req.query.asset || '')) {
+      const a = (await pool.query('SELECT id, asset_tag, name, type, serial_number, location, assigned_to FROM assets WHERE id = $1', [req.query.asset])).rows[0];
+      if (a && (isAgent(req.user) || a.assigned_to === req.user.id || a.location === req.user.location)) {
+        preAsset = a.id;
+        if (!mine.some(m => m.id === a.id)) mine = [a, ...mine];
+        if (a.location) t.location = a.location;
+        const map = TYPE_CAT[a.type];
+        if (map) {
+          const main = (await pool.query('SELECT id FROM categories WHERE name = $1 AND parent_id IS NULL', [map[0]])).rows[0];
+          const sub = main && map[1] ? (await pool.query('SELECT id FROM categories WHERE name = $1 AND parent_id = $2', [map[1], main.id])).rows[0] : null;
+          if (main) { t.category_id = main.id; t.subcategory_id = sub ? sub.id : null; }
+        }
+        t.title = `${a.name} (${a.asset_tag}) arızası`;
+      }
+    }
+    res.render('form', { mode: 'new', t, errors: {}, myAssets: mine, preAsset, people: await peopleList(req.user) });
   }));
 
   app.post('/tickets', acceptFiles(), wrap(async (req, res) => {
@@ -434,7 +534,7 @@ function createApp(pool, opts = {}) {
     if (req.uploadError) errors.attachments = req.uploadError;
     if (Object.keys(errors).length) {
       if (wantsJson(req)) return res.status(400).json({ errors });
-      return res.status(400).render('form', { mode: 'new', t: data, errors, myAssets: await myAssets(req.user.id), people: await peopleList(req.user) });
+      return res.status(400).render('form', { mode: 'new', t: data, errors, myAssets: await myAssets(req.user.id), preAsset: null, people: await peopleList(req.user) });
     }
     // IT başkası adına açıyorsa departman/lokasyon o kişiden alınır
     const onBehalf = isAgent(req.user) && data.requester !== req.user.full_name
@@ -450,7 +550,7 @@ function createApp(pool, opts = {}) {
     const files = await saveFiles(pool, req.files, { ticketId: t.id, userId: req.user.id });
     // Kullanıcının zimmetindeki ilgili cihaz talebe bağlanır
     if (/^\d+$/.test(req.body.asset_id || '')) {
-      const a = await pool.query('SELECT id, asset_tag FROM assets WHERE id = $1 AND (assigned_to = $2 OR $3)', [req.body.asset_id, req.user.id, isAgent(req.user)]);
+      const a = await pool.query('SELECT id, asset_tag FROM assets WHERE id = $1 AND (assigned_to = $2 OR $3 OR location = $4)', [req.body.asset_id, req.user.id, isAgent(req.user), req.user.location || '-']);
       if (a.rows[0]) {
         await pool.query('INSERT INTO asset_tickets (asset_id, ticket_id) VALUES ($1,$2)', [a.rows[0].id, t.id]);
         log(req, t.id, 'Cihaz bağlandı', null, a.rows[0].asset_tag);
@@ -458,9 +558,14 @@ function createApp(pool, opts = {}) {
     }
     await sla.setSLATargets(pool, t.id);
     log(req, t.id, 'Talep oluşturuldu', null, `${data.priority} · ${data.category}`);
+    // Şablon görevleri, onay akışı, otomatik atama, mesai dışı nöbet bildirimi
+    const flow = await features2.afterCreate({ pool, note, log, notify, fire }, req, t,
+      { templateId: /^\d+$/.test(req.body.template_id || '') ? Number(req.body.template_id) : null });
     if (files.length) log(req, t.id, 'Dosya eklendi', null, files.map(f => f.original_name).join(', '));
-    await notify(await itUserIds(), t.id, `${data.priority === 'Acil' ? '🚨 ' : ''}Yeni talep: ${app.locals.code(t.id)} · ${data.title}`, req.user.id);
-    fire(t, 'ticket_created');
+    if (!flow.pending) {
+      await notify(await itUserIds(), t.id, `${data.priority === 'Acil' ? '🚨 ' : ''}Yeni talep: ${app.locals.code(t.id)} · ${data.title}`, req.user.id);
+      fire(t, 'ticket_created');
+    }
     const to = '/tickets/' + t.id + '?ok=created';
     if (wantsJson(req)) return res.json({ ok: true, id: t.id, redirect: to });
     res.redirect(to);
@@ -504,8 +609,12 @@ function createApp(pool, opts = {}) {
     const parent = t.parent_ticket_id ? (await pool.query('SELECT id, title, status FROM tickets WHERE id = $1', [t.parent_ticket_id])).rows[0] : null;
     const children = (await pool.query('SELECT id, title, status, requester, location FROM tickets WHERE parent_ticket_id = $1 ORDER BY id', [t.id])).rows;
     const isRequester = t.created_by === req.user.id || t.requester === req.user.full_name;
+    const tasks = (await pool.query(`SELECT k.*, u.full_name AS done_by_name FROM ticket_tasks k LEFT JOIN users u ON u.id = k.done_by
+      WHERE k.ticket_id = $1 ORDER BY k.sort_order, k.id`, [t.id])).rows;
+    const canApprove = t.approval_status === 'pending' && (req.user.role === 'admin' || (req.user.role === 'manager' && req.user.department === t.department));
+    const approver = t.approver_id ? (await pool.query('SELECT full_name FROM users WHERE id = $1', [t.approver_id])).rows[0] : null;
     res.render('detail', {
-      t, comments: rows.map(c => shapeMsg(c, req.user, files[c.id])), attachments, survey, parent, children, isRequester,
+      t, comments: rows.map(c => shapeMsg(c, req.user, files[c.id])), attachments, survey, parent, children, isRequester, tasks, canApprove, approver,
       autoCloseDays: extras.AUTO_CLOSE_DAYS, err: req.query.err || null,
       agents: agent ? await agentsList() : [], ownerAssets, linkedAssets, slaStatus, similar, related,
       allAssets: agent ? (await pool.query(`SELECT id, asset_tag, name FROM assets ORDER BY asset_tag`)).rows : [],
@@ -830,6 +939,7 @@ function createApp(pool, opts = {}) {
   const extraCtx = { pool, wrap, requireIT, requireStaff, requireAdmin, isAgent, getTicket, note, log, notify, fire, agentAudience,
     itUserIds, clean, scope, MESSAGES, clearAnnouncementCache, saveFiles };
   extras.routes(app, extraCtx);
+  features2.routes(app, { ...extraCtx, clearOncallCache });
   Object.assign(inboundCtx, extraCtx);
 
   // ---- Varlık Yönetimi (yalnızca IT) ----

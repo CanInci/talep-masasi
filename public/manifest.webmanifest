@@ -1,0 +1,20 @@
+{
+  "name": "Troy Ticket Sistemi",
+  "short_name": "Ticket",
+  "description": "Troy IT ve Operasyon Destek Sistemi",
+  "lang": "tr",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#f5f5f7",
+  "theme_color": "#046eda",
+  "icons": [
+    { "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    { "name": "Yeni talep", "url": "/tickets/new" },
+    { "name": "Taleplerim", "url": "/" }
+  ]
+}

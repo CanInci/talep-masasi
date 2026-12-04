@@ -234,6 +234,33 @@
 })();
 </script>
 
+<section class="card" id="agentReport" style="margin-top:1.3rem">
+  <div class="report-head"><h2 style="margin:0">Uzman performansı · <span id="agLabel"></span></h2></div>
+  <div class="table-wrapper"><table class="report-table">
+    <thead><tr><th>Uzman</th><th>Atanan</th><th>Çözülen</th><th>Şu an açık</th><th>Ort. çözüm</th><th>SLA uyumu</th><th>Memnuniyet</th><th>Kayıtlı süre</th></tr></thead>
+    <tbody id="agRows"><tr><td colspan="8" class="muted">Yükleniyor…</td></tr></tbody>
+  </table></div>
+</section>
+<script>
+(function () {
+  const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const mins = m => m == null ? '—' : m < 60 ? m + ' dk' : m < 1440 ? Math.floor(m / 60) + ' sa ' + (m % 60) + ' dk' : Math.floor(m / 1440) + ' gün ' + Math.floor((m % 1440) / 60) + ' sa';
+  const input = document.getElementById('repMonth');
+  async function load() {
+    const d = await fetch('/api/reports/agents?month=' + encodeURIComponent(input ? input.value : '')).then(r => r.json());
+    document.getElementById('agLabel').textContent = d.label;
+    document.getElementById('agRows').innerHTML = d.rows.map(r => {
+      const pct = r.sla_total ? Math.round(r.sla_ok / r.sla_total * 100) : null;
+      return `<tr><td>${esc(r.name)}</td><td>${r.assigned}</td><td>${r.resolved}</td><td>${r.open_now}</td><td>${mins(r.avg_minutes)}</td>
+        <td style="color:${pct === null ? 'inherit' : pct >= 90 ? 'var(--cozuldu)' : pct >= 70 ? 'var(--islemde)' : 'var(--acil)'}">${pct === null ? '—' : '%' + pct}</td>
+        <td>${r.rating ? '★ ' + r.rating : '—'}</td><td>${mins(r.minutes_logged || 0)}</td></tr>`;
+    }).join('') || '<tr><td colspan="8" class="muted">Veri yok</td></tr>';
+  }
+  if (input) input.addEventListener('change', load);
+  load();
+})();
+</script>
+
 <style>
 .dash-head .head-actions { display: flex; gap: .5rem; align-items: center; }
 #dateRange { width: auto; }

@@ -8,8 +8,17 @@
   <div class="flash error" role="alert">Formda düzeltilmesi gereken alanlar var.</div>
 <% } %>
 
+<% if (mode === 'new') { %>
+<section class="tpl-picker" id="tplPicker" hidden>
+  <h2>Hızlı başlangıç: şablon seçin</h2>
+  <div class="tpl-grid" id="tplGrid"></div>
+</section>
+<% } %>
+
 <form class="form ticket-form" method="post" action="<%= mode === 'new' ? '/tickets' : '/tickets/' + t.id %>" enctype="multipart/form-data" id="ticketForm">
 
+  <input type="hidden" name="template_id" id="templateId">
+  <div class="flash" id="tplBanner" hidden></div>
   <!-- Konu -->
   <label class="field <%= errors.title ? 'bad' : '' %>">
     <span>Konu <strong>*</strong></span>
@@ -81,7 +90,7 @@
     <span>İlgili cihaz <small>(zimmetinizdeki)</small></span>
     <select name="asset_id">
       <option value="">Cihazla ilgili değil / bilmiyorum</option>
-      <% myAssets.forEach(a => { %><option value="<%= a.id %>"><%= a.name %> · <%= a.asset_tag %><%= a.serial_number ? ' · SN ' + a.serial_number : '' %></option><% }) %>
+      <% myAssets.forEach(a => { %><option value="<%= a.id %>" <%= typeof preAsset !== 'undefined' && preAsset === a.id ? 'selected' : '' %>><%= a.name %> · <%= a.asset_tag %><%= a.serial_number ? ' · SN ' + a.serial_number : '' %></option><% }) %>
     </select>
   </label>
   <% } %>
@@ -413,6 +422,32 @@
 
   loadCategories();
   loadLocations();
+
+  // ---- Talep şablonları ----
+  const grid = document.getElementById('tplGrid');
+  if (grid) fetch('/api/templates').then(r => r.json()).then(list => {
+    if (!list.length) return;
+    document.getElementById('tplPicker').hidden = false;
+    grid.innerHTML = list.map(t => `<button type="button" class="tpl-card" data-id="${t.id}"><span class="tpl-ic">${esc(t.icon || '📝')}</span>
+      <b>${esc(t.name)}</b><small>${esc(t.description_hint || '')}${t.requires_approval ? ' · ✋ onaylı' : ''}</small></button>`).join('');
+    grid.addEventListener('click', e => {
+      const b = e.target.closest('.tpl-card'); if (!b) return;
+      const t = list.find(x => x.id === Number(b.dataset.id));
+      grid.querySelectorAll('.tpl-card').forEach(x => x.classList.toggle('on', x === b));
+      document.getElementById('templateId').value = t.id;
+      form.elements.title.value = t.title; form.elements.description.value = t.body; form.elements.priority.value = t.priority;
+      if (t.category_id) {
+        mainSelect.value = t.category_id; fillSubs(t.subcategory_id || '');
+        loadCategoryFields(t.category_id);
+      }
+      const ban = document.getElementById('tplBanner');
+      ban.hidden = false;
+      ban.innerHTML = `${esc(t.icon || '📝')} <b>${esc(t.name)}</b> şablonu uygulandı. Köşeli parantezli alanları doldurun.` +
+        ((t.tasks || []).length ? ` IT tarafında ${t.tasks.length} maddelik kontrol listesi oluşturulacak.` : '') +
+        (t.requires_approval ? ' <b>Bu talep birim yöneticinizin onayından sonra IT\'ye iletilir.</b>' : '');
+      form.elements.title.focus();
+    });
+  });
 })();
 </script>
 

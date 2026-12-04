@@ -1,0 +1,76 @@
+<%- include('partials/header', { title: 'Pano', nav: 'board' }) %>
+
+<div class="page-head">
+  <div>
+    <span class="role-chip">IT Yönetim Paneli</span>
+    <h1>Talep panosu</h1>
+    <p class="sub">Kartları sürükleyip bırakarak durum değiştirin. Çözülenler son 7 gün için gösterilir.</p>
+  </div>
+  <form class="filters board-filters" method="get" action="/board">
+    <select name="who" aria-label="Kimin">
+      <option value="all" <%= f.who === 'all' ? 'selected' : '' %>>Tüm talepler</option>
+      <option value="me" <%= f.who === 'me' ? 'selected' : '' %>>Bana atananlar</option>
+      <option value="none" <%= f.who === 'none' ? 'selected' : '' %>>Atanmamış</option>
+    </select>
+    <select name="team" aria-label="Ekip">
+      <option value="">Tüm ekipler</option>
+      <% TEAMS.forEach(tm => { %><option <%= f.team === tm ? 'selected' : '' %>><%= tm %></option><% }) %>
+    </select>
+    <button class="btn" type="submit">Uygula</button>
+  </form>
+</div>
+
+<div class="board">
+  <% STATUSES.forEach(st => { const list = rows.filter(r => r.status === st); %>
+  <section class="board-col" data-status="<%= st %>">
+    <header><span class="tag st-<%= slug(st) %>"><i class="dot"></i><%= st %></span><b><%= list.length %></b></header>
+    <div class="board-list">
+      <% list.forEach(t => { const late = t.due_date && new Date(t.due_date) < new Date() && t.status !== 'Çözüldü'; %>
+        <article class="board-card p-<%= slug(t.priority) %>" draggable="<%= t.approval_status === 'pending' ? 'false' : 'true' %>" data-id="<%= t.id %>">
+          <div class="bc-top"><span class="mono"><%= code(t.id) %></span><span class="tag pr-<%= slug(t.priority) %>"><%= t.priority %></span></div>
+          <a href="/tickets/<%= t.id %>" class="bc-title"><%= t.title %></a>
+          <small class="muted"><%= t.requester %><%= t.location ? ' · ' + t.location : '' %></small>
+          <div class="bc-foot">
+            <span><%= t.assignee_name || 'Atanmadı' %></span>
+            <span>
+              <% if (t.approval_status === 'pending') { %><span class="chip">✋ Onay bekliyor</span><% } %>
+              <% if (t.task_total) { %><span class="chip">☑ <%= t.task_done %>/<%= t.task_total %></span><% } %>
+              <% if (late) { %><span class="sla-chip">SLA</span><% } %>
+            </span>
+          </div>
+        </article>
+      <% }) %>
+    </div>
+  </section>
+  <% }) %>
+</div>
+<div id="boardToast" class="board-toast" hidden></div>
+
+<script>
+(function () {
+  let dragged = null;
+  const toast = (m, bad) => { const t = document.getElementById('boardToast'); t.textContent = m; t.className = 'board-toast' + (bad ? ' bad' : ''); t.hidden = false; clearTimeout(t._h); t._h = setTimeout(() => { t.hidden = true; }, 2500); };
+  const count = () => document.querySelectorAll('.board-col').forEach(c => { c.querySelector('header b').textContent = c.querySelectorAll('.board-card').length; });
+  document.querySelectorAll('.board-card[draggable=true]').forEach(c => {
+    c.addEventListener('dragstart', e => { dragged = c; c.classList.add('dragging'); e.dataTransfer.effectAllowed = 'move'; });
+    c.addEventListener('dragend', () => { c.classList.remove('dragging'); dragged = null; });
+  });
+  document.querySelectorAll('.board-col').forEach(col => {
+    col.addEventListener('dragover', e => { if (dragged) { e.preventDefault(); col.classList.add('over'); } });
+    col.addEventListener('dragleave', () => col.classList.remove('over'));
+    col.addEventListener('drop', async e => {
+      e.preventDefault(); col.classList.remove('over');
+      if (!dragged || dragged.closest('.board-col') === col) return;
+      const card = dragged, from = card.closest('.board-col'), status = col.dataset.status;
+      col.querySelector('.board-list').prepend(card); count();
+      try {
+        const r = await fetch('/tickets/' + card.dataset.id + '/status', { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ status }) });
+        if (!r.ok) throw new Error();
+        toast(card.querySelector('.mono').textContent + ' → ' + status);
+      } catch (err) { from.querySelector('.board-list').prepend(card); count(); toast('Durum değiştirilemedi', true); }
+    });
+  });
+})();
+</script>
+
+<%- include('partials/footer') %>

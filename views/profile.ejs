@@ -42,6 +42,54 @@
         <div class="actions"><button class="btn primary" type="submit">Parolayı değiştir</button></div>
       </form>
     </section>
+
+    <section class="card" id="tfa">
+      <h2>İki adımlı doğrulama (2FA)</h2>
+      <% if (query.tfaerr) { %><div class="flash error" role="alert"><%= query.tfaerr %></div><% } %>
+      <% if (u.totp_enabled) { %>
+        <p>✅ <b>Açık.</b> Girişte parolanın yanında Authenticator uygulamasındaki kod da istenir.</p>
+        <form method="post" action="/profile/2fa/disable" class="form inline-form">
+          <input type="password" name="password" placeholder="Parolanız" required autocomplete="current-password">
+          <button class="btn danger" type="submit">Kapat</button>
+        </form>
+      <% } else if (totpQr) { %>
+        <ol class="tfa-steps">
+          <li>Telefonunuza <b>Microsoft Authenticator</b> veya <b>Google Authenticator</b> kurun.</li>
+          <li>Uygulamada "Hesap ekle" → QR kodu okutun.</li>
+          <li>Uygulamanın gösterdiği 6 haneli kodu girin.</li>
+        </ol>
+        <div class="tfa-setup">
+          <img src="<%= totpQr %>" alt="2FA QR kodu" width="180" height="180">
+          <div>
+            <p class="muted" style="font-size:.85rem">QR okutamıyorsanız anahtar:</p>
+            <p class="mono" style="font-size:.95rem;word-break:break-all"><%= totpKey %></p>
+            <form method="post" action="/profile/2fa/enable" class="form inline-form">
+              <input name="code" inputmode="numeric" maxlength="7" placeholder="123456" required autocomplete="one-time-code">
+              <button class="btn primary" type="submit">Etkinleştir</button>
+            </form>
+          </div>
+        </div>
+      <% } else { %>
+        <p class="muted">Hesabınızı parolaya ek olarak telefonunuzdaki kodla koruyun. IT ve yönetici hesapları için önerilir.</p>
+        <form method="post" action="/profile/2fa/setup"><button class="btn" type="submit">🔐 2FA'yı kur</button></form>
+      <% } %>
+    </section>
+
+    <section class="card" id="pushCard">
+      <h2>Telefon bildirimleri</h2>
+      <% if (!pushEnabled) { %>
+        <p class="muted">Anlık bildirimler sunucuda henüz ayarlanmadı (VAPID anahtarları). Sistem yöneticisine başvurun.</p>
+      <% } else { %>
+        <p class="muted">Yeni mesaj, atama ve SLA uyarıları uygulama kapalıyken de telefonunuza / bilgisayarınıza gelsin.
+          Telefonda önce tarayıcı menüsünden <b>Ana ekrana ekle</b> deyin (iPhone'da zorunlu).</p>
+        <div class="actions">
+          <button class="btn primary" type="button" id="pushOn">🔔 Bildirimleri aç</button>
+          <button class="btn" type="button" id="pushTest" hidden>Test bildirimi gönder</button>
+          <button class="btn ghost" type="button" id="pushOff" hidden>Kapat</button>
+        </div>
+        <p class="muted" id="pushState" style="font-size:.85rem"></p>
+      <% } %>
+    </section>
   </div>
 
   <div class="detail-sidebar">
@@ -63,6 +111,12 @@
         <ul class="asset-list"><% myAssets.forEach(a => { %><li><b><%= a.name %></b><small><%= a.type %> · <span class="mono"><%= a.asset_tag %></span><%= a.serial_number ? ' · SN ' + a.serial_number : '' %></small></li><% }) %></ul>
       <% } %>
     </section>
+    <% if (licenses.length) { %>
+    <section class="card">
+      <h2>Lisanslarım</h2>
+      <ul class="asset-list"><% licenses.forEach(l => { %><li><b><%= l.name %></b><small><%= l.vendor || '' %><%= l.expires_at ? ' · ' + new Date(l.expires_at).toLocaleDateString('tr-TR') + "'e kadar" : '' %></small></li><% }) %></ul>
+    </section>
+    <% } %>
   </div>
 </div>
 
@@ -71,5 +125,31 @@ fetch('/api/locations').then(r => r.json()).then(list => {
   const sel = document.getElementById('profileLoc');
   list.forEach(l => { const o = new Option(l, l); if (l === sel.dataset.selected) o.selected = true; sel.appendChild(o); });
 });
+// ---- Anlık bildirim aboneliği ----
+(function () {
+  const on = document.getElementById('pushOn');
+  if (!on) return;
+  const state = document.getElementById('pushState'), off = document.getElementById('pushOff'), test = document.getElementById('pushTest');
+  const b64 = s => { const p = '='.repeat((4 - s.length % 4) % 4); const r = atob((s + p).replace(/-/g, '+').replace(/_/g, '/')); return Uint8Array.from([...r].map(c => c.charCodeAt(0))); };
+  const show = sub => { on.hidden = !!sub; off.hidden = test.hidden = !sub; state.textContent = sub ? '✅ Bu cihazda bildirimler açık.' : ''; };
+  if (!('serviceWorker' in navigator) || !('PushManager' in window)) { on.disabled = true; state.textContent = 'Bu tarayıcı anlık bildirimi desteklemiyor.'; return; }
+  navigator.serviceWorker.ready.then(r => r.pushManager.getSubscription()).then(show);
+  on.addEventListener('click', async () => {
+    try {
+      if (await Notification.requestPermission() !== 'granted') { state.textContent = 'Bildirim izni verilmedi.'; return; }
+      const { key } = await fetch('/api/push/key').then(r => r.json());
+      const reg = await navigator.serviceWorker.ready;
+      const sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64(key) });
+      await fetch('/api/push/subscribe', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(sub) });
+      show(sub);
+    } catch (e) { state.textContent = 'Açılamadı: ' + e.message; }
+  });
+  off.addEventListener('click', async () => {
+    const reg = await navigator.serviceWorker.ready; const sub = await reg.pushManager.getSubscription();
+    if (sub) { await fetch('/api/push/unsubscribe', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ endpoint: sub.endpoint }) }); await sub.unsubscribe(); }
+    show(null);
+  });
+  test.addEventListener('click', async () => { const r = await fetch('/api/push/test', { method: 'POST' }).then(x => x.json()); state.textContent = r.sent ? 'Test bildirimi gönderildi.' : 'Gönderilemedi.'; });
+})();
 </script>
 <%- include('partials/footer') %>

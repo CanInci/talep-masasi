@@ -6,6 +6,10 @@
   <meta name="theme-color" content="#046eda">
   <title><%= typeof title !== 'undefined' ? title + ' · ' : '' %>Troy · Ticket Sistemi</title>
   <link rel="stylesheet" href="/style.css">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="apple-touch-icon" href="/icons/icon-192.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Ticket">
   <% if (logoFile) { %><link rel="icon" href="/<%= logoFile %>"><% } %>
   <script>try { document.documentElement.setAttribute('data-theme', localStorage.getItem('theme') || 'light'); } catch (e) {}</script>
 </head>
@@ -14,7 +18,8 @@
 <div class="promo-bar" data-hours>
   <div class="wrap">
     <span class="hours <%= wh.open ? 'on' : 'off' %>">IT Destek çalışma saatleri <b>09.00 – 18.00</b>
-      <em data-hours-state><i class="dot"></i><span><%= wh.label %></span></em></span>
+      <em data-hours-state><i class="dot"></i><span><%= wh.label %></span></em>
+      <% if (!wh.open && typeof oncall !== 'undefined' && oncall) { %><span class="oncall">· Acil durumda nöbetçi: <b><%= oncall.full_name %></b><%= oncall.phone ? ' · ' + oncall.phone : '' %></span><% } %></span>
     <span class="promo-links">
       <a href="/kb">Dokümanlar</a>
       <a href="/tickets/new">Destek talebi oluştur</a>
@@ -40,6 +45,7 @@
     <nav class="site-nav" id="site-nav">
       <a href="/" class="<%= nv === 'list' ? 'on' : '' %>"><%= isIT ? 'Tüm talepler' : (isManager ? 'Departman talepleri' : 'Taleplerim') %></a>
       <% if (isStaff) { %><a href="/dashboard" class="<%= nv === 'dash' ? 'on' : '' %>">Panel</a><% } %>
+      <% if (isIT) { %><a href="/board" class="<%= nv === 'board' ? 'on' : '' %>">Pano</a><% } %>
       <a href="/tickets/new" class="<%= nv === 'new' ? 'on' : '' %>">Yeni talep</a>
       <a href="/kb" class="<%= nv === 'kb' ? 'on' : '' %>">Dokümanlar</a>
       <a href="/search" class="<%= nv === 'search' ? 'on' : '' %>">Arama</a>

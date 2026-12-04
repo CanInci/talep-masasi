@@ -140,11 +140,20 @@ function routes(app, ctx) {
 
   // ---- 1) Profil ----
   app.get('/profile', wrap(async (req, res) => {
-    const u = (await pool.query('SELECT id, username, full_name, title, email, phone, department, location, role, last_login FROM users WHERE id = $1', [req.user.id])).rows[0];
+    const u = (await pool.query('SELECT id, username, full_name, title, email, phone, department, location, role, last_login, totp_enabled, totp_secret FROM users WHERE id = $1', [req.user.id])).rows[0];
+    // 2FA kurulumu başlatıldıysa (gizli anahtar var, henüz açılmadı) QR gösterilir
+    let totpQr = null;
+    if (u.totp_secret && !u.totp_enabled) {
+      totpQr = await require('qrcode').toDataURL(require('../lib/totp').otpauthUrl(u.totp_secret, u.username), { margin: 1, width: 220 });
+    }
+    const totpKey = u.totp_secret && !u.totp_enabled ? u.totp_secret.replace(/(.{4})/g, '$1 ').trim() : null;
+    delete u.totp_secret;
+    const licenses = (await pool.query(`SELECT l.name, l.vendor, l.expires_at FROM license_assignments la JOIN licenses l ON l.id = la.license_id
+      WHERE la.user_id = $1 ORDER BY l.name`, [req.user.id]).catch(() => ({ rows: [] }))).rows;
     const myAssets = (await pool.query('SELECT asset_tag, name, type, serial_number FROM assets WHERE assigned_to = $1 ORDER BY type, name', [req.user.id])).rows;
     const stats = (await pool.query(`SELECT COUNT(*)::int AS total, COUNT(*) FILTER (WHERE status <> 'Çözüldü')::int AS open
       FROM tickets WHERE created_by = $1 OR requester = $2`, [req.user.id, req.user.full_name])).rows[0];
-    res.render('profile', { u, myAssets, stats, errors: {}, query: req.query, msg: MESSAGES[req.query.ok] || null });
+    res.render('profile', { u, myAssets, stats, totpQr, totpKey, licenses, pushEnabled: require('../lib/push').enabled(), errors: {}, query: req.query, msg: MESSAGES[req.query.ok] || null });
   }));
 
   app.post('/profile', wrap(async (req, res) => {
@@ -172,6 +181,26 @@ function routes(app, ctx) {
     if (err) return res.redirect('/profile?pwerr=' + encodeURIComponent(err) + '#password');
     await pool.query('UPDATE users SET password_hash = $1 WHERE id = $2', [hashPassword(pw), req.user.id]);
     res.redirect('/profile?ok=password');
+  }));
+
+  // ---- İki adımlı doğrulama (2FA) ----
+  const totp = require('../lib/totp');
+  Object.assign(MESSAGES, { tfaon: 'İki adımlı doğrulama açıldı.', tfaoff: 'İki adımlı doğrulama kapatıldı.' });
+  app.post('/profile/2fa/setup', wrap(async (req, res) => {
+    await pool.query('UPDATE users SET totp_secret = $1, totp_enabled = FALSE WHERE id = $2', [totp.newSecret(), req.user.id]);
+    res.redirect('/profile#tfa');
+  }));
+  app.post('/profile/2fa/enable', wrap(async (req, res) => {
+    const u = (await pool.query('SELECT totp_secret FROM users WHERE id = $1', [req.user.id])).rows[0];
+    if (!u.totp_secret || !totp.verify(u.totp_secret, req.body.code)) return res.redirect('/profile?tfaerr=' + encodeURIComponent('Kod hatalı, tekrar deneyin.') + '#tfa');
+    await pool.query('UPDATE users SET totp_enabled = TRUE WHERE id = $1', [req.user.id]);
+    res.redirect('/profile?ok=tfaon#tfa');
+  }));
+  app.post('/profile/2fa/disable', wrap(async (req, res) => {
+    const u = (await pool.query('SELECT password_hash FROM users WHERE id = $1', [req.user.id])).rows[0];
+    if (!verifyPassword(String(req.body.password || ''), u.password_hash)) return res.redirect('/profile?tfaerr=' + encodeURIComponent('Parola hatalı.') + '#tfa');
+    await pool.query('UPDATE users SET totp_enabled = FALSE, totp_secret = NULL WHERE id = $1', [req.user.id]);
+    res.redirect('/profile?ok=tfaoff#tfa');
   }));
 
   // ---- 2) Memnuniyet anketi + onayla / yeniden aç ----

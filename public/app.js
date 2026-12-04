@@ -152,3 +152,8 @@ document.querySelectorAll('.demo-acc').forEach(function (b) {
   form.addEventListener('submit', function (e) { e.preventDefault(); send(); });
   box.addEventListener('keydown', function (e) { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(); } });
 })();
+
+// ---- PWA: uygulama gibi yüklenebilir, çevrimdışı sayfa, anlık bildirim ----
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', function () { navigator.serviceWorker.register('/sw.js').catch(function () {}); });
+}
