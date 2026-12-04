@@ -341,6 +341,112 @@ function createAPIRoutes(pool) {
     }
   });
 
+  // Basic stats endpoint
+  router.get('/reports/basic-stats', requireIT, async (req, res) => {
+    try {
+      const startDate = req.query.start_date || new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
+      const endDate = req.query.end_date || new Date();
+      const filters = {
+        department: req.query.department,
+        location_id: req.query.location_id,
+        category_id: req.query.category_id
+      };
+      const stats = await reports.getBasicStats(pool, startDate, endDate, filters);
+      res.json(stats);
+    } catch (err) {
+      console.error(err);
+      res.status(500).json({ error: 'İstatistikler alınamadı' });
+    }
+  });
+
+  // Agent performance endpoint
+  router.get('/reports/agent-performance', requireIT, async (req, res) => {
+    try {
+      const startDate = req.query.start_date || new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
+      const endDate = req.query.end_date || new Date();
+      const data = await reports.getAgentPerformance(pool, startDate, endDate);
+      res.json(data);
+    } catch (err) {
+      console.error(err);
+      res.status(500).json({ error: 'Agent performansı alınamadı' });
+    }
+  });
+
+  // SLA compliance endpoint
+  router.get('/reports/sla-compliance', requireIT, async (req, res) => {
+    try {
+      const startDate = req.query.start_date || new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
+      const endDate = req.query.end_date || new Date();
+      const data = await reports.getSLAComplianceReport(pool, startDate, endDate);
+      res.json(data);
+    } catch (err) {
+      console.error(err);
+      res.status(500).json({ error: 'SLA raporu alınamadı' });
+    }
+  });
+
+  // Satisfaction endpoint
+  router.get('/reports/satisfaction', requireIT, async (req, res) => {
+    try {
+      const startDate = req.query.start_date || new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
+      const endDate = req.query.end_date || new Date();
+      const data = await reports.getSatisfactionReport(pool, startDate, endDate);
+      res.json(data);
+    } catch (err) {
+      console.error(err);
+      res.status(500).json({ error: 'Memnuniyet raporu alınamadı' });
+    }
+  });
+
+  // Time tracking endpoint
+  router.get('/reports/time-tracking', requireIT, async (req, res) => {
+    try {
+      const startDate = req.query.start_date || new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
+      const endDate = req.query.end_date || new Date();
+      const data = await reports.getTimeTrackingReport(pool, startDate, endDate);
+      res.json(data);
+    } catch (err) {
+      console.error(err);
+      res.status(500).json({ error: 'Zaman takibi raporu alınamadı' });
+    }
+  });
+
+  // Save report endpoint
+  router.post('/reports/save', requireIT, async (req, res) => {
+    try {
+      const saved = await reports.saveReport(pool, req.body, req.user.id);
+      res.json(saved);
+    } catch (err) {
+      console.error(err);
+      res.status(500).json({ error: 'Rapor kaydedilemedi' });
+    }
+  });
+
+  // Get saved reports endpoint
+  router.get('/reports/saved', requireIT, async (req, res) => {
+    try {
+      const savedReports = await reports.getSavedReports(pool, req.user.id);
+      res.json(savedReports);
+    } catch (err) {
+      console.error(err);
+      res.status(500).json({ error: 'Kayıtlı raporlar alınamadı' });
+    }
+  });
+
+  // Get saved report by ID endpoint
+  router.get('/reports/saved/:id', requireIT, async (req, res) => {
+    try {
+      const result = await pool.query('SELECT * FROM saved_reports WHERE id = $1 AND created_by = $2', [req.params.id, req.user.id]);
+      if (result.rows.length === 0) {
+        return res.status(404).json({ error: 'Rapor bulunamadı' });
+      }
+      res.json(result.rows[0]);
+    } catch (err) {
+      console.error(err);
+      res.status(500).json({ error: 'Rapor alınamadı' });
+    }
+  });
+
   router.get('/reports/trend', requireIT, async (req, res) => {
     try {
       const startDate = req.query.start_date || new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
