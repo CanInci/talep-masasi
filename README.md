@@ -405,3 +405,14 @@ Eski birim hesapları (`it`, `depo`, `muhasebe`, `ik`, `magaza`, `yonetici`, `ad
 - Ek dosyalar Neon veritabanında saklanır (Render'ın diski her deploy'da silindiği için). Dosya başına en fazla 10 MB, talep başına 5 dosya.
 - SLA kontrolü dakikada bir çalışır. Render ücretsiz planda uygulama uyuduğunda, uyandığı ilk istekte kontrol yapılır.
 - Test: `TEST_DATABASE_URL=postgresql://... npm test` (boş bir test veritabanı kullanın).
+
+### Ek özellikler
+
+- **Profilim** (sağ üstte isme tıklayın): e-posta, telefon, mağaza bilgisi ve parola değiştirme.
+- **Memnuniyet anketi:** Talep çözülünce sahibi 1–5 yıldız verip onaylar (talep kapanır) ya da "Sorun devam ediyor" diyerek yeniden açar. `AUTO_CLOSE_DAYS` gün (varsayılan 3) yanıt gelmezse talep otomatik kapanır.
+- **Günlük özet:** Hafta içi 08.30'da IT ekibine bildirim gider. Yönetim → Entegrasyonlar'da "Günlük özet" olayını seçen Teams/Slack kanallarına da gönderilir.
+- **Talep bağlama / birleştirme:** Aynı sorun için açılmış talepler bir ana talebe bağlanır. Ana talep çözülünce bağlı talepler de çözülür.
+- **Duyuru bandı:** Yönetim → Duyurular. Planlı bakım gibi duyurular sayfanın en üstünde, bitiş saatine kadar gösterilir.
+- **Zimmet devir geçmişi ve tutanağı:** Zimmetli kişi değişince geçmişe yazılır. Her cihaz için yazdırılabilir zimmet tutanağı var (📄); tarayıcıdan PDF olarak kaydedilebilir.
+- **Mağaza raporu:** Panelin altında aylık lokasyon tablosu, cihaz tipi ve sorun dağılımı, ayrıca "Aylık Excel" indirme bağlantısı.
+- **E-postadan talep:** `INBOUND_EMAIL_TOKEN` tanımlayın. Gelen e-postayı `POST https://<site>/inbound/email?token=<token>` adresine JSON (`from`, `subject`, `text`) ya da Mailgun/SendGrid formatında iletin. Gönderen bir kullanıcının e-postasıyla eşleşirse talep o kişi adına açılır. Konuda `[TM-0012]` geçerse e-posta mevcut talebe yanıt olarak eklenir.

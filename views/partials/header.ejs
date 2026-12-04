@@ -22,6 +22,13 @@
   </div>
 </div>
 
+<% (typeof announcements !== 'undefined' ? announcements : []).forEach(a => { %>
+<div class="ann-bar ann-<%= a.level %>" data-ann="<%= a.id %>" role="status">
+  <div class="wrap"><span><%= a.level === 'danger' ? '🚨' : a.level === 'warning' ? '⚠️' : '📢' %> <%= a.message %><% if (a.ends_at) { %> <small>(<%= fmtDate(a.ends_at) %>'e kadar)</small><% } %></span>
+  <button type="button" class="ann-close" aria-label="Duyuruyu gizle">×</button></div>
+</div>
+<% }) %>
+
 <header class="site-head">
   <div class="wrap head-row">
     <a class="logo" href="/" aria-label="Troy Ticket Sistemi ana sayfa"><%- include('logo') %><span class="logo-sub">Ticket Sistemi</span></a>
@@ -57,8 +64,8 @@
         </div>
       </div>
       <div class="user-chip" title="<%= user.full_name %> · <%= ROLES[user.role] || '' %>">
-        <i class="av"><%= initials(user.full_name) %></i>
-        <span class="u-name"><%= user.full_name %><small><%= user.title || ROLES[user.role] || 'Kullanıcı' %><%= user.location && !isIT ? ' · ' + user.location : '' %></small></span>
+        <a class="user-link" href="/profile" title="Profilim ve parola"><i class="av"><%= initials(user.full_name) %></i>
+        <span class="u-name"><%= user.full_name %><small><%= user.title || ROLES[user.role] || 'Kullanıcı' %><%= user.location && !isIT ? ' · ' + user.location : '' %></small></span></a>
         <form method="post" action="/logout"><button class="icon-btn logout" type="submit" title="Çıkış yap" aria-label="Çıkış yap"><svg class="ic" viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/></svg></button></form>
       </div>
       <% } %>
@@ -75,6 +82,11 @@
     var next = html.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
     html.setAttribute('data-theme', next);
     try { localStorage.setItem('theme', next); } catch (e) {}
+  });
+  document.querySelectorAll('[data-ann]').forEach(function (b) {
+    var k = 'ann-hidden-' + b.dataset.ann;
+    try { if (sessionStorage.getItem(k)) b.remove(); } catch (e) {}
+    b.querySelector('.ann-close').addEventListener('click', function () { b.remove(); try { sessionStorage.setItem(k, '1'); } catch (e) {} });
   });
   var nt = document.getElementById('nav-toggle'), nav = document.getElementById('site-nav');
   if (nt) nt.addEventListener('click', function () {

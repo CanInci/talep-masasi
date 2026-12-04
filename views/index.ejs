@@ -20,6 +20,10 @@
 
 <% if (msg) { %><div class="flash" role="status"><%= msg %></div><% } %>
 
+<% pendingRating.forEach(r => { %>
+  <div class="flash warning">⭐ <a href="/tickets/<%= r.id %>"><%= code(r.id) %> · <%= r.title %></a> çözüldü. Sorununuz giderildiyse lütfen onaylayıp değerlendirin.</div>
+<% }) %>
+
 <% if (!isIT && myAssets.length) { %>
 <section class="card my-assets">
   <h2>Zimmetimdeki cihazlar</h2>

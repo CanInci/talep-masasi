@@ -13,6 +13,7 @@
   <button class="tab-btn" data-tab="templates">💬 Hazır yanıtlar</button>
   <button class="tab-btn" data-tab="sla">⏱️ SLA</button>
   <button class="tab-btn" data-tab="integrations">🔔 Bildirim entegrasyonları</button>
+  <button class="tab-btn" data-tab="announcements">📢 Duyurular</button>
   <button class="tab-btn" data-tab="users">👥 Kullanıcılar ve roller</button>
   <button class="tab-btn" data-tab="audit">📋 İşlem geçmişi</button>
 </div>
@@ -39,6 +40,25 @@
   <p class="muted">Talep açıldığında, atandığında, yanıt geldiğinde, durum değiştiğinde veya SLA aşıldığında seçilen kanala anlık bildirim gönderilir.
     Teams için kanal → <i>Bağlayıcılar / İş akışları</i> → <i>Gelen Web Kancası</i> URL'ini yapıştırın.</p>
   <div id="integrationList"></div>
+  <div class="admin-row" style="margin-top:1rem"><span><b>☀️ Günlük özet</b><small class="muted">Hafta içi her sabah 08.30'da IT ekibine bildirim olarak gider; "Günlük özet" olayını seçen Teams/Slack kanallarına da gönderilir.</small></span>
+    <span class="row-actions"><button class="btn ghost small" id="digestNow">Şimdi gönder</button></span></div>
+  <div class="admin-row"><span><b>✉️ E-postadan talep</b><small class="muted">Render'da <code>INBOUND_EMAIL_TOKEN</code> tanımlayın; e-posta servisinizin (Power Automate, Mailgun, Cloudflare vb.) gelen e-postaları
+    <code>POST <span id="inboundUrl"></span>/inbound/email?token=…</code> adresine iletmesini sağlayın. Gönderenin e-postası bir kullanıcıyla eşleşirse talep o kişi adına açılır; konuda [TM-0012] varsa mevcut talebe yanıt olarak eklenir.</small></span></div>
+</section>
+
+<section class="card admin-tab" id="announcementsTab">
+  <div class="card-header"><h2>Duyurular / planlı bakım</h2></div>
+  <p class="muted">Aktif duyurular tüm kullanıcılara sayfanın en üstünde gösterilir (örn. "Bu gece 23:00'te ERP bakımda").</p>
+  <form id="annForm" class="form">
+    <label class="field"><span>Mesaj <strong>*</strong></span><input name="message" maxlength="300" required placeholder="Bu gece 23:00–01:00 arası ERP bakım nedeniyle kapalı olacaktır."></label>
+    <div class="row three">
+      <label class="field"><span>Tür</span><select name="level"><option value="info">📢 Bilgi</option><option value="warning">⚠️ Uyarı / bakım</option><option value="danger">🚨 Kesinti</option></select></label>
+      <label class="field"><span>Başlangıç</span><input type="datetime-local" name="starts_at"></label>
+      <label class="field"><span>Bitiş (otomatik kalkar)</span><input type="datetime-local" name="ends_at"></label>
+    </div>
+    <div class="actions"><button class="btn primary">Yayınla</button></div>
+  </form>
+  <div id="annList" style="margin-top:1rem"></div>
 </section>
 
 <section class="card admin-tab" id="usersTab">
@@ -118,6 +138,7 @@
       <label class="checkbox"><input type="checkbox" name="triggers" value="status_changed" checked> Durum değişti / kapandı</label>
       <label class="checkbox"><input type="checkbox" name="triggers" value="sla_warning"> SLA erken uyarı</label>
       <label class="checkbox"><input type="checkbox" name="triggers" value="sla_breach" checked> SLA ihlali</label>
+      <label class="checkbox"><input type="checkbox" name="triggers" value="daily_digest"> Günlük özet (hafta içi 08.30)</label>
     </fieldset>
     <label class="checkbox"><input type="checkbox" name="is_active" checked> Aktif</label>
     <div class="modal-actions">
@@ -135,7 +156,10 @@
       <label class="field"><span>Kullanıcı adı <strong>*</strong></span><input name="username" maxlength="40" pattern="[a-z0-9._\-]{2,40}" required></label>
       <label class="field"><span>Ad soyad <strong>*</strong></span><input name="full_name" maxlength="80" required></label>
     </div>
-    <label class="field"><span>Unvan</span><input name="title" maxlength="80" placeholder="Örn. Mağaza Müdürü, Depo Sorumlusu"></label>
+    <div class="row two">
+      <label class="field"><span>Unvan</span><input name="title" maxlength="80" placeholder="Örn. Mağaza Müdürü, Depo Sorumlusu"></label>
+      <label class="field"><span>E-posta</span><input name="email" type="email" maxlength="120" placeholder="ad.soyad@troy.com.tr"></label>
+    </div>
     <div class="row two">
       <label class="field"><span>Rol</span><select name="role"><% Object.entries(ROLES).forEach(([k, v]) => { %><option value="<%= k %>"><%= v %></option><% }) %></select></label>
       <label class="field"><span>Departman</span><select name="department" id="userDept"><option value="">—</option></select></label>
@@ -271,7 +295,36 @@
   });
 
   // ---- Entegrasyonlar ----
-  const EV = { ticket_created: 'Açıldı', assigned: 'Atandı', comment_added: 'Yanıt', status_changed: 'Durum', sla_warning: 'SLA uyarı', sla_breach: 'SLA ihlal' };
+  const EV = { ticket_created: 'Açıldı', assigned: 'Atandı', comment_added: 'Yanıt', status_changed: 'Durum', sla_warning: 'SLA uyarı', sla_breach: 'SLA ihlal', daily_digest: 'Günlük özet' };
+  document.getElementById('inboundUrl').textContent = location.origin;
+  document.getElementById('digestNow').addEventListener('click', async () => {
+    try { const r = await api('/api/digest/send', 'POST'); alert('✅ Özet gönderildi: ' + r.digest.open + ' açık talep'); } catch (err) { alert('❌ ' + err.message); }
+  });
+
+  // ---- Duyurular ----
+  const LV = { info: '📢 Bilgi', warning: '⚠️ Uyarı', danger: '🚨 Kesinti' };
+  loaders.announcements = async () => {
+    const list = await api('/api/announcements');
+    const now = Date.now();
+    document.getElementById('annList').innerHTML = list.map(a => {
+      const live = a.is_active && new Date(a.starts_at) <= now && (!a.ends_at || new Date(a.ends_at) > now);
+      return `<div class="admin-row"><span><b>${esc(a.message)}</b>
+        <small class="muted">${LV[a.level] || a.level} · ${live ? '<span style="color:var(--cozuldu)">● Yayında</span>' : (a.is_active ? 'Zamanlanmış / süresi doldu' : 'Kapalı')}
+        · ${new Date(a.starts_at).toLocaleString('tr-TR')}${a.ends_at ? ' → ' + new Date(a.ends_at).toLocaleString('tr-TR') : ''} · ${esc(a.author || '')}</small></span>
+        <span class="row-actions"><button class="btn ghost small" data-toggle-ann="${a.id}">${a.is_active ? 'Kapat' : 'Aç'}</button><button class="btn ghost small" data-del-ann="${a.id}">Sil</button></span></div>`;
+    }).join('') || '<p class="muted">Henüz duyuru yok.</p>';
+  };
+  document.getElementById('annForm').addEventListener('submit', async e => {
+    e.preventDefault();
+    const d = formJSON(e.target);
+    ['starts_at', 'ends_at'].forEach(k => { d[k] = d[k] ? new Date(d[k]).toISOString() : ''; }); // yerel saat → UTC
+    try { await api('/api/announcements', 'POST', d); e.target.reset(); loaders.announcements(); } catch (err) { alert(err.message); }
+  });
+  document.getElementById('annList').addEventListener('click', async e => {
+    const t = e.target.dataset;
+    if (t.toggleAnn) { await api(`/api/announcements/${t.toggleAnn}/toggle`, 'POST'); loaders.announcements(); }
+    if (t.delAnn && confirm('Duyuru silinsin mi?')) { await api('/api/announcements/' + t.delAnn, 'DELETE'); loaders.announcements(); }
+  });
   loaders.integrations = async () => {
     state.integrations = await api('/api/integrations');
     document.getElementById('integrationList').innerHTML = state.integrations.map(i => `

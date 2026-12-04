@@ -189,6 +189,10 @@
           </select>
         </label>
       </div>
+      <label class="field" id="handoverField" hidden>
+        <span>Devir notu <small>(zimmet sahibi değişiyor)</small></span>
+        <input id="handoverNote" maxlength="300" placeholder="Örn. Elif Arslan'dan Kanyon mağazasına devredildi, cihaz sağlam">
+      </label>
 
       <div class="row three">
         <label class="field">
@@ -318,6 +322,7 @@ function renderAssets() {
         <td>
           <div class="action-btns">
             <button class="action-btn" onclick="viewAsset(${asset.id})" title="Görüntüle">👁️</button>
+            <a class="action-btn" href="/assets/${asset.id}/tutanak" target="_blank" title="Zimmet tutanağı">📄</a>
             <button class="action-btn" onclick="editAsset(${asset.id})" title="Düzenle">✏️</button>
             <button class="action-btn" onclick="deleteAsset(${asset.id})" title="Sil">🗑️</button>
           </div>
@@ -425,6 +430,7 @@ async function saveAsset(e) {
     location: document.getElementById('assetLocation').value || null,
     department: document.getElementById('assetDepartment').value,
     assigned_to: document.getElementById('assignedTo').value || null,
+    handover_note: document.getElementById('handoverNote').value,
     purchase_date: document.getElementById('purchaseDate').value || null,
     purchase_price: document.getElementById('purchasePrice').value || null,
     warranty_expiry: document.getElementById('warrantyExpiry').value || null,
@@ -494,12 +500,25 @@ async function viewAsset(id) {
         <div style="grid-column: span 2;"><strong>Notlar:</strong> ${esc(asset.notes || '-')}</div>
       </div>
       <div style="padding: 1rem; border-top: 1px solid var(--line);">
+        <h4>Zimmet geçmişi</h4>
+        <ul class="hist-list" id="assetHistory"><li>Yükleniyor…</li></ul>
+        <p style="margin-top:.8rem"><a class="btn small" href="/assets/${asset.id}/tutanak" target="_blank">📄 Zimmet tutanağı (yazdır / PDF)</a></p>
+      </div>
+      <div style="padding: 1rem; border-top: 1px solid var(--line);">
         <h4>Talep Geçmişi</h4>
         <div id="assetTickets">Yükleniyor...</div>
       </div>
     `;
 
     document.getElementById('assetDetailModal').classList.add('active');
+
+    // Zimmet devir geçmişi
+    fetch(`/api/assets/${id}/history`).then(r => r.json()).then(h => {
+      document.getElementById('assetHistory').innerHTML = h.length ? h.map(x => `
+        <li><b>${x.from_name ? esc(x.from_name) + ' → ' : ''}${x.to_name ? esc(x.to_name) : 'Zimmetten düşüldü'}</b>
+        <small>${new Date(x.created_at).toLocaleDateString('tr-TR')}${x.by_name ? ' · ' + esc(x.by_name) : ''}${x.note ? ' · ' + esc(x.note) : ''}</small></li>`).join('')
+        : '<li class="muted">Kayıt yok</li>';
+    }).catch(() => {});
 
     // Talep geçmişini yükle
     const ticketsRes = await fetch(`/api/assets/${id}/tickets`);
@@ -552,6 +571,20 @@ async function exportAssets() {
 
 // Sayfa yüklendiğinde
 document.addEventListener('DOMContentLoaded', async function() {
+  // Zimmetli kişi değişince devir notu alanı açılır
+  let originalOwner = '';
+  const ownerSel = document.getElementById('assignedTo');
+  const origShow = window.showAssetModal;
+  window.showAssetModal = function (id) {
+    origShow(id);
+    originalOwner = ownerSel.value;
+    document.getElementById('handoverNote').value = '';
+    document.getElementById('handoverField').hidden = true;
+  };
+  ownerSel.addEventListener('change', () => {
+    document.getElementById('handoverField').hidden = !document.getElementById('assetId').value || ownerSel.value === originalOwner;
+  });
+
   // Lokasyonları yükle
   try {
     const locs = await fetch('/api/locations').then(r => r.json());

@@ -184,6 +184,56 @@
   </section>
 </div>
 
+<section class="card" id="locationReport" style="margin-top:1.3rem">
+  <div class="report-head">
+    <h2 style="margin:0">Mağaza / lokasyon raporu · <span id="repLabel"></span></h2>
+    <div class="row-actions">
+      <input type="month" id="repMonth" aria-label="Ay">
+      <a class="btn" id="repCsv" href="#">⬇ Aylık Excel</a>
+    </div>
+  </div>
+  <div class="table-wrapper"><table class="report-table">
+    <thead><tr><th>Lokasyon</th><th>Toplam</th><th>Açık</th><th>Acil</th><th>Ort. çözüm</th><th>SLA ihlali</th><th>Memnuniyet</th></tr></thead>
+    <tbody id="repRows"><tr><td colspan="7" class="muted">Yükleniyor…</td></tr></tbody>
+  </table></div>
+  <div class="report-cols">
+    <div><h3 style="font-size:.95rem">En çok arıza veren cihaz tipleri</h3><div id="repDevices"></div></div>
+    <div><h3 style="font-size:.95rem">En sık sorunlar</h3><div id="repCats"></div></div>
+  </div>
+  <p class="muted" id="repSat" style="margin-top:.8rem;font-size:.88rem"></p>
+</section>
+
+<script>
+(function () {
+  const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const mins = m => m == null ? '—' : m < 60 ? m + ' dk' : m < 1440 ? Math.floor(m / 60) + ' sa ' + (m % 60) + ' dk' : Math.floor(m / 1440) + ' gün ' + Math.floor((m % 1440) / 60) + ' sa';
+  const bars = (list, key) => {
+    if (!list.length) return '<p class="muted">Veri yok</p>';
+    const max = Math.max(...list.map(x => x.n));
+    return list.map(x => `<div class="hbar"><span>${esc(x[key])}</span><div class="track"><i style="width:${x.n / max * 100}%;background:#046eda"></i></div><b>${x.n}</b></div>`).join('');
+  };
+  const input = document.getElementById('repMonth');
+  const now = new Date();
+  input.value = now.getFullYear() + '-' + String(now.getMonth() + 1).padStart(2, '0');
+  async function load() {
+    const m = input.value;
+    document.getElementById('repCsv').href = '/reports/monthly.csv?month=' + encodeURIComponent(m);
+    const d = await fetch('/api/reports/locations?month=' + encodeURIComponent(m)).then(r => r.json());
+    document.getElementById('repLabel').textContent = d.label;
+    document.getElementById('repRows').innerHTML = d.rows.length ? d.rows.map(r => `<tr>
+      <td>${esc(r.location)}</td><td>${r.total}</td><td>${r.open}</td><td>${r.urgent}</td><td>${mins(r.avg_minutes)}</td>
+      <td style="color:${r.sla_breached ? 'var(--acil)' : 'inherit'}">${r.sla_breached}</td><td>${r.rating ? '★ ' + r.rating : '—'}</td></tr>`).join('')
+      : '<tr><td colspan="7" class="muted">Bu ay talep yok</td></tr>';
+    document.getElementById('repDevices').innerHTML = bars(d.byDevice, 'type');
+    document.getElementById('repCats').innerHTML = bars(d.byCategory, 'name');
+    document.getElementById('repSat').textContent = d.satisfaction && d.satisfaction.n
+      ? `Memnuniyet: ★ ${d.satisfaction.avg} / 5 (${d.satisfaction.n} değerlendirme)` : 'Bu ay henüz değerlendirme yok.';
+  }
+  input.addEventListener('change', load);
+  load();
+})();
+</script>
+
 <style>
 .dash-head .head-actions { display: flex; gap: .5rem; align-items: center; }
 #dateRange { width: auto; }

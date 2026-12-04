@@ -36,8 +36,38 @@
   <div class="flash warning">ℹ️ IT ekibi bu talep için sizden ek bilgi bekliyor. Lütfen aşağıdan yanıt yazın.</div>
 <% } %>
 
+<% if (err) { %><div class="flash error" role="alert"><%= { rating: 'Lütfen 1-5 arası bir puan seçin.', parent: 'Ana talep bulunamadı. Talep numarasını kontrol edin (örn. TM-0012).', loop: 'Bu talep zaten seçtiğiniz talebin ana talebi.' }[err] || 'İşlem yapılamadı.' %></div><% } %>
+<% if (parent) { %><div class="flash">🔗 Bu talep <a href="/tickets/<%= parent.id %>"><%= code(parent.id) %> · <%= parent.title %></a> ana talebine bağlı<%= parent.status === 'Çözüldü' ? ' (çözüldü)' : '' %>.</div><% } %>
+
 <div class="detail-layout">
   <div class="detail-main">
+    <% if (isRequester && t.status === 'Çözüldü' && !t.closed_at) { %>
+    <section class="card rate-card">
+      <h2>Talebiniz çözüldü olarak işaretlendi</h2>
+      <p>Sorununuz çözüldü mü? Değerlendirmeniz talebi kapatır. <%= autoCloseDays %> gün içinde yanıt vermezseniz talep otomatik kapanır.</p>
+      <form method="post" action="/tickets/<%= t.id %>/feedback" class="form">
+        <div class="stars" role="radiogroup" aria-label="Puan">
+          <% for (let i = 5; i >= 1; i--) { %><input type="radio" name="rating" id="r<%= i %>" value="<%= i %>" required><label for="r<%= i %>" title="<%= i %> yıldız">★</label><% } %>
+        </div>
+        <label class="field"><span>Yorumunuz (isteğe bağlı)</span><textarea name="feedback" rows="2" maxlength="1000" placeholder="Hızlı çözüldü, teşekkürler…"></textarea></label>
+        <div class="actions"><button class="btn primary" type="submit">✓ Çözüldü, onayla</button></div>
+      </form>
+      <details style="margin-top:.6rem">
+        <summary class="linkbtn" style="font-size:.9rem">Sorun devam ediyor</summary>
+        <form method="post" action="/tickets/<%= t.id %>/reopen" class="form" style="margin-top:.6rem">
+          <label class="field"><span>Ne oldu?</span><textarea name="reason" rows="2" maxlength="1000" placeholder="Hâlâ aynı hatayı veriyor…"></textarea></label>
+          <button class="btn danger" type="submit">🔁 Talebi yeniden aç</button>
+        </form>
+      </details>
+    </section>
+    <% } %>
+    <% if (survey) { %>
+    <section class="card">
+      <h2>Değerlendirme</h2>
+      <p class="survey-view"><%= '★'.repeat(survey.rating) %><span style="color:var(--line)"><%= '★'.repeat(5 - survey.rating) %></span> <small class="muted" style="font-size:.85rem"><%= survey.rating %>/5 · <%= fmtDate(survey.created_at) %></small></p>
+      <% if (survey.feedback) { %><p class="desc"><%= survey.feedback %></p><% } %>
+    </section>
+    <% } %>
     <section class="card">
       <h2>Açıklama</h2>
       <p class="desc"><%= t.description %></p>
@@ -170,12 +200,14 @@
         <noscript><button class="btn" type="submit">Yönlendir</button></noscript>
       </form>
       <% } else { %>
-      <p class="status-read"><span class="tag st-<%= slug(t.status) %>" id="live-status"><i class="dot"></i><span id="live-status-text"><%= t.status %></span></span></p>
+      <p class="status-read"><span class="tag st-<%= slug(t.status) %>" id="live-status"><i class="dot"></i><span id="live-status-text"><%= t.status %></span></span><% if (t.closed_at) { %><span class="closed-chip">Kapandı</span><% } %></p>
       <h2>Sorumlu</h2>
       <p class="status-read" id="live-assignee"><%= t.assignee_name || 'Henüz atanmadı' %></p>
       <% } %>
 
       <dl>
+        <% if (t.closed_at) { %><dt>Kapanış</dt><dd><%= fmtDate(t.closed_at) %></dd><% } %>
+        <% if (t.source === 'email') { %><dt>Kaynak</dt><dd>✉️ E-posta</dd><% } %>
         <dt>Öncelik</dt><dd><span class="tag pr-<%= slug(t.priority) %>"><i class="dot"></i><%= t.priority %></span></dd>
         <dt>Kategori</dt><dd><%= t.category %><%= t.subcategory_name ? ' › ' + t.subcategory_name : '' %></dd>
         <dt>Ekip</dt><dd><%= t.team || 'IT Destek' %></dd>
@@ -227,6 +259,28 @@
     </div>
     <% } %>
 
+    <% if (children.length || isIT) { %>
+    <div class="card">
+      <h2>Bağlı talepler <% if (children.length) { %><span class="badge"><%= children.length %></span><% } %></h2>
+      <% if (children.length) { %>
+        <ul class="kb-related"><% children.forEach(c => { %><li><a href="/tickets/<%= c.id %>"><%= code(c.id) %> · <%= c.title %></a><br><small class="muted"><%= c.requester %><%= c.location ? ' · ' + c.location : '' %></small> <span class="tag st-<%= slug(c.status) %>"><%= c.status %></span></li><% }) %></ul>
+        <p class="muted" style="font-size:.82rem">Bu talep çözülünce bağlı talepler de otomatik çözülür.</p>
+      <% } else if (!t.parent_ticket_id) { %><p class="muted">Bağlı talep yok.</p><% } %>
+      <% if (isIT) { %>
+        <% if (t.parent_ticket_id) { %>
+          <form method="post" action="/tickets/<%= t.id %>/unlink"><button class="btn small" type="submit">Ana talepten ayır</button></form>
+        <% } else { %>
+          <form method="post" action="/tickets/<%= t.id %>/link" class="link-ticket" data-confirm-merge>
+            <input name="parent" required placeholder="Ana talep no (TM-0012)" aria-label="Ana talep numarası">
+            <select name="mode" aria-label="İşlem"><option value="link">Bağla</option><option value="merge">Birleştir ve kapat</option></select>
+            <button class="btn small" type="submit">Uygula</button>
+          </form>
+          <p class="muted" style="font-size:.8rem;margin-top:.4rem">Aynı sorun için açılmış talepleri tek ana talep altında toplayın.</p>
+        <% } %>
+      <% } %>
+    </div>
+    <% } %>
+
     <% if (related.length) { %>
     <div class="card">
       <h2>İlgili dokümanlar</h2>
@@ -268,6 +322,10 @@ const ticketId = <%= t.id %>;
 const isIT = <%= isIT ? 'true' : 'false' %>;
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const fmt = d => new Date(d).toLocaleString('tr-TR', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' });
+
+document.querySelectorAll('[data-confirm-merge]').forEach(f => f.addEventListener('submit', e => {
+  if (f.mode.value === 'merge' && !confirm('Bu talep ana talebe birleştirilip kapatılacak. Devam edilsin mi?')) e.preventDefault();
+}));
 
 // Ek dosya yükleme (sayfa yenilenir)
 document.getElementById('addFileInput').addEventListener('change', async function () {

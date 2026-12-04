@@ -223,18 +223,28 @@ function createAPIRoutes(pool, ctx) {
   router.post('/assets', requireIT, h(async (req, res) => {
     const d = assetData(req.body);
     if (!d.asset_tag || !d.name || !d.type) return res.status(400).json({ error: 'Etiket, ad ve tip gerekli' });
-    try { res.json(await assets.createAsset(pool, d)); } catch (e) {
+    try {
+      const a = await assets.createAsset(pool, d);
+      if (a.assigned_to) await pool.query('INSERT INTO asset_history (asset_id, to_user, changed_by, note) VALUES ($1,$2,$3,$4)', [a.id, a.assigned_to, req.user.id, 'Yeni zimmet']);
+      res.json(a);
+    } catch (e) {
       if (e.code === '23505') return res.status(400).json({ error: 'Bu etiket veya seri numarası zaten kayıtlı' });
       throw e;
     }
   }));
   router.put('/assets/:id', requireIT, h(async (req, res) => {
     const d = assetData(req.body);
+    const before = (await pool.query('SELECT assigned_to FROM assets WHERE id = $1', [id(req.params.id)])).rows[0];
     const r = await pool.query(
       `UPDATE assets SET asset_tag=$1, name=$2, type=$3, brand=$4, model=$5, serial_number=$6, status=$7, location=$8,
          department=$9, assigned_to=$10, purchase_date=$11, warranty_expiry=$12, notes=$13, updated_at=NOW() WHERE id=$14 RETURNING *`,
       [d.asset_tag, d.name, d.type, d.brand, d.model, d.serial_number, d.status, d.location, d.department, d.assigned_to,
         d.purchase_date, d.warranty_expiry, d.notes, id(req.params.id)]);
+    // Zimmet devri: önceki ve yeni sahip geçmişe yazılır
+    if (before && r.rows[0] && (before.assigned_to || null) !== (d.assigned_to || null)) {
+      await pool.query('INSERT INTO asset_history (asset_id, from_user, to_user, changed_by, note) VALUES ($1,$2,$3,$4,$5)',
+        [r.rows[0].id, before.assigned_to, d.assigned_to, req.user.id, str(req.body.handover_note, 300) || (d.assigned_to ? 'Zimmet devri' : 'Zimmetten düşüldü')]);
+    }
     res.json(r.rows[0] || {});
   }));
   router.delete('/assets/:id', requireIT, h(async (req, res) => {
@@ -267,16 +277,16 @@ function createAPIRoutes(pool, ctx) {
     res.json(r.rows);
   }));
   router.post('/users', requireAdmin, h(async (req, res) => {
-    const d = { username: str(req.body.username, 40).toLowerCase(), full_name: str(req.body.full_name, 80), role: str(req.body.role, 20), title: str(req.body.title, 80) || null,
+    const d = { username: str(req.body.username, 40).toLowerCase(), full_name: str(req.body.full_name, 80), role: str(req.body.role, 20), title: str(req.body.title, 80) || null, email: str(req.body.email, 120).toLowerCase() || null,
       department: str(req.body.department, 50) || null, location: str(req.body.location, 100) || null, password: String(req.body.password || '') };
     if (!/^[a-z0-9._-]{2,40}$/.test(d.username) || d.full_name.length < 2) return res.status(400).json({ error: 'Kullanıcı adı ve ad soyad gerekli' });
     if (!['user', 'it', 'manager', 'admin'].includes(d.role)) return res.status(400).json({ error: 'Geçersiz rol' });
     if (d.password.length < 6) return res.status(400).json({ error: 'Parola en az 6 karakter olmalı' });
     try {
       const r = await pool.query(
-        `INSERT INTO users (username, full_name, role, title, department, location, password_hash) VALUES ($1,$2,$3,$4,$5,$6,$7)
-         RETURNING id, username, full_name, role, title, department, location`,
-        [d.username, d.full_name, d.role, d.title, d.department, d.location, hashPassword(d.password)]);
+        `INSERT INTO users (username, full_name, role, title, department, location, password_hash, email) VALUES ($1,$2,$3,$4,$5,$6,$7,$8)
+         RETURNING id, username, full_name, role, title, department, location, email`,
+        [d.username, d.full_name, d.role, d.title, d.department, d.location, hashPassword(d.password), d.email]);
       await ensureAgent(r.rows[0]);
       res.json(r.rows[0]);
     } catch (e) {
@@ -293,9 +303,10 @@ function createAPIRoutes(pool, ctx) {
     if (uid === req.user.id && !active) return res.status(400).json({ error: 'Kendi hesabınızı pasifleştiremezsiniz' });
     const fullName = str(req.body.full_name, 80);
     const r = await pool.query(
-      `UPDATE users SET role=$1, department=$2, location=$3, is_active=$4, title=$5, full_name=COALESCE(NULLIF($6,''), full_name) WHERE id=$7
-       RETURNING id, username, full_name, role, title, department, location, is_active`,
-      [role, str(req.body.department, 50) || null, str(req.body.location, 100) || null, active, str(req.body.title, 80) || null, fullName, uid]);
+      `UPDATE users SET role=$1, department=$2, location=$3, is_active=$4, title=$5, full_name=COALESCE(NULLIF($6,''), full_name), email=$7 WHERE id=$8
+       RETURNING id, username, full_name, role, title, department, location, is_active, email`,
+      [role, str(req.body.department, 50) || null, str(req.body.location, 100) || null, active, str(req.body.title, 80) || null, fullName,
+        str(req.body.email, 120).toLowerCase() || null, uid]);
     if (r.rows[0]) await ensureAgent(r.rows[0]);
     if (req.body.password && String(req.body.password).length >= 6) {
       await pool.query('UPDATE users SET password_hash = $1 WHERE id = $2', [hashPassword(String(req.body.password)), uid]);
@@ -382,7 +393,7 @@ function createAPIRoutes(pool, ctx) {
   }));
 
   // ============ ENTEGRASYONLAR (Teams / Slack / Webhook) ============
-  const EVENTS = ['ticket_created', 'status_changed', 'assigned', 'comment_added', 'sla_warning', 'sla_breach'];
+  const EVENTS = ['ticket_created', 'status_changed', 'assigned', 'comment_added', 'sla_warning', 'sla_breach', 'daily_digest'];
   router.get('/integrations', requireAdmin, h(async (req, res) => {
     const r = await pool.query('SELECT * FROM integrations ORDER BY name');
     // URL'deki gizli anahtar arayüzde kısaltılarak gösterilir

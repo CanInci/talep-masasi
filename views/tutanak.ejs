@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Zimmet Tutanağı · <%= a.asset_tag %></title>
+  <style>
+    * { box-sizing: border-box; }
+    body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif; color: #1d1d1f; margin: 0; background: #f5f5f7; }
+    .page { width: 210mm; min-height: 297mm; margin: 1.5rem auto; background: #fff; padding: 18mm 18mm 14mm; box-shadow: 0 2px 20px rgba(0,0,0,.08); }
+    header { display: flex; justify-content: space-between; align-items: flex-end; border-bottom: 2px solid #1d1d1f; padding-bottom: 8mm; }
+    .brand { font-weight: 800; font-size: 26pt; letter-spacing: .14em; }
+    .brand img { height: 34px; }
+    .meta { text-align: right; font-size: 9.5pt; color: #444; line-height: 1.6; }
+    h1 { font-size: 16pt; text-align: center; margin: 10mm 0 6mm; letter-spacing: .04em; }
+    p { font-size: 10.5pt; line-height: 1.6; }
+    table { width: 100%; border-collapse: collapse; margin: 4mm 0 6mm; font-size: 10.5pt; }
+    th, td { border: 1px solid #c7c7cc; padding: 2.4mm 3mm; text-align: left; vertical-align: top; }
+    th { background: #f2f2f4; width: 38%; font-weight: 600; }
+    h2 { font-size: 11pt; margin: 8mm 0 2mm; text-transform: uppercase; letter-spacing: .06em; color: #555; }
+    ol { font-size: 10pt; line-height: 1.6; padding-left: 5mm; }
+    .sign { display: grid; grid-template-columns: 1fr 1fr; gap: 12mm; margin-top: 14mm; }
+    .sign div { border-top: 1px solid #1d1d1f; padding-top: 2mm; font-size: 10pt; min-height: 28mm; }
+    .sign small { color: #666; }
+    footer { margin-top: 12mm; font-size: 8.5pt; color: #888; text-align: center; }
+    .toolbar { text-align: center; margin: 1rem; }
+    .toolbar button { font: inherit; background: #046eda; color: #fff; border: 0; border-radius: 99px; padding: .6rem 1.4rem; cursor: pointer; }
+    .toolbar a { margin-left: 1rem; color: #046eda; }
+    @media print { body { background: #fff; } .page { margin: 0; box-shadow: none; width: auto; min-height: auto; padding: 12mm; } .toolbar { display: none; } @page { size: A4; margin: 0; } }
+  </style>
+</head>
+<body>
+  <div class="toolbar"><button onclick="window.print()">🖨️ Yazdır / PDF olarak kaydet</button><a href="/assets">Zimmet listesine dön</a></div>
+  <div class="page">
+    <header>
+      <div class="brand"><% if (logoFile) { %><img src="/<%= logoFile %>" alt="Troy"><% } else { %>TROY<% } %></div>
+      <div class="meta">Belge no: ZT-<%= a.asset_tag %>-<%= now.toISOString().slice(0, 10).replace(/-/g, '') %><br>
+        Tarih: <%= now.toLocaleDateString('tr-TR', { day: '2-digit', month: 'long', year: 'numeric', timeZone: 'Europe/Istanbul' }) %><br>
+        Düzenleyen: <%= by.full_name %></div>
+    </header>
+
+    <h1>DEMİRBAŞ / CİHAZ ZİMMET TUTANAĞI</h1>
+
+    <p>Aşağıda özellikleri belirtilen cihaz, çalışma süresince kullanılmak üzere aşağıda bilgileri yer alan personele
+      sağlam ve çalışır durumda teslim edilmiştir.</p>
+
+    <h2>Teslim alan personel</h2>
+    <table>
+      <tr><th>Ad soyad</th><td><%= a.full_name || '— (zimmetli kişi yok)' %></td></tr>
+      <tr><th>Unvan</th><td><%= a.user_title || '—' %></td></tr>
+      <tr><th>Departman</th><td><%= a.user_department || a.department || '—' %></td></tr>
+      <tr><th>Mağaza / lokasyon</th><td><%= a.user_location || a.location || '—' %></td></tr>
+    </table>
+
+    <h2>Cihaz bilgileri</h2>
+    <table>
+      <tr><th>Demirbaş etiketi</th><td><%= a.asset_tag %></td></tr>
+      <tr><th>Cihaz</th><td><%= a.name %> (<%= a.type %>)</td></tr>
+      <tr><th>Marka / model</th><td><%= [a.brand, a.model].filter(Boolean).join(' ') || '—' %></td></tr>
+      <tr><th>Seri numarası</th><td><%= a.serial_number || '—' %></td></tr>
+      <tr><th>Garanti bitişi</th><td><%= a.warranty_expiry ? new Date(a.warranty_expiry).toLocaleDateString('tr-TR') : '—' %></td></tr>
+      <% if (last && last.from_name) { %><tr><th>Önceki zimmetli</th><td><%= last.from_name %> (<%= new Date(last.created_at).toLocaleDateString('tr-TR') %>)</td></tr><% } %>
+      <% if (a.notes) { %><tr><th>Notlar</th><td><%= a.notes %></td></tr><% } %>
+    </table>
+
+    <h2>Taahhüt</h2>
+    <ol>
+      <li>Cihazı yalnızca iş amaçlı ve özenle kullanacağımı,</li>
+      <li>Arıza, kayıp veya hasar durumunda IT Destek'e derhal Ticket Sistemi üzerinden bildireceğimi,</li>
+      <li>Cihaza izinsiz yazılım yüklemeyeceğimi ve başkasına devretmeyeceğimi,</li>
+      <li>İşten ayrılma veya görev değişikliğinde cihazı eksiksiz iade edeceğimi kabul ve taahhüt ederim.</li>
+    </ol>
+
+    <div class="sign">
+      <div><b>Teslim eden</b><br><%= by.full_name %><br><small><%= by.title || 'IT Destek' %></small><br><br><small>İmza:</small></div>
+      <div><b>Teslim alan</b><br><%= a.full_name || '' %><br><small><%= a.user_title || '' %></small><br><br><small>İmza:</small></div>
+    </div>
+
+    <footer>Troy · Ticket Sistemi tarafından oluşturulmuştur.</footer>
+  </div>
+</body>
+</html>

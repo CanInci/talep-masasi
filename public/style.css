@@ -633,3 +633,52 @@ input, select, textarea { border-radius: 12px; }
 .my-asset { background: var(--subtle-bg); border-radius: var(--radius-sm); padding: .7rem .9rem; }
 .my-asset b { display: block; }
 .my-asset small { color: var(--muted); font-size: .78rem; }
+
+/* Duyuru bandı */
+.ann-bar { font-size: .88rem; }
+.ann-bar .wrap { display: flex; justify-content: space-between; align-items: center; gap: 1rem; min-height: 40px; }
+.ann-info { background: #e8f1fc; color: #034f9e; }
+.ann-warning { background: #fff4d6; color: #7a4d06; }
+.ann-danger { background: #fde2e0; color: #8c1d14; }
+[data-theme="dark"] .ann-info { background: rgba(41,151,255,.18); color: #9fd0ff; }
+[data-theme="dark"] .ann-warning { background: rgba(255,159,10,.18); color: #ffd28a; }
+[data-theme="dark"] .ann-danger { background: rgba(255,69,58,.2); color: #ffb0a8; }
+.ann-close { background: none; border: 0; font-size: 1.3rem; line-height: 1; cursor: pointer; color: inherit; opacity: .7; }
+.user-link { display: flex; align-items: center; gap: .5rem; text-decoration: none; color: inherit; border-radius: 99px; padding: .15rem .4rem .15rem .15rem; }
+.user-link:hover { background: var(--subtle-bg-2); }
+
+/* Profil */
+.profile-layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 1.3rem; align-items: start; }
+.profile-head { display: flex; align-items: center; gap: 1rem; }
+.profile-head .av { width: 56px; height: 56px; font-size: 1.1rem; background: var(--brand); color: #fff; }
+.profile-facts { display: grid; grid-template-columns: max-content 1fr; gap: .4rem 1rem; margin: 1rem 0 0; font-size: .92rem; }
+.profile-facts dt { color: var(--muted); }
+.profile-facts dd { margin: 0; }
+@media (max-width: 900px) { .profile-layout { grid-template-columns: 1fr; } }
+
+/* Değerlendirme */
+.rate-card { border: 2px solid var(--brand); }
+.stars { display: inline-flex; flex-direction: row-reverse; gap: .2rem; }
+.stars input { position: absolute; opacity: 0; width: 0; }
+.stars label { font-size: 2rem; cursor: pointer; color: var(--line); transition: color .1s; line-height: 1; }
+.stars label:hover, .stars label:hover ~ label, .stars input:checked ~ label { color: #ffb400; }
+.survey-view { font-size: 1.2rem; color: #ffb400; }
+.closed-chip { font-size: .75rem; font-weight: 600; background: var(--subtle-bg-2); color: var(--muted); border-radius: 99px; padding: .1rem .55rem; margin-left: .4rem; }
+.link-ticket { display: flex; gap: .4rem; flex-wrap: wrap; }
+.link-ticket input { flex: 1 1 120px; min-width: 0; }
+.link-ticket select { width: auto; }
+
+/* Mağaza raporu */
+.report-table { width: 100%; border-collapse: collapse; font-size: .9rem; }
+.report-table th, .report-table td { padding: .55rem .5rem; border-bottom: 1px solid var(--line); text-align: right; }
+.report-table th:first-child, .report-table td:first-child { text-align: left; }
+.report-table th { color: var(--muted); font-weight: 500; }
+.report-head { display: flex; justify-content: space-between; align-items: center; gap: .8rem; flex-wrap: wrap; margin-bottom: .8rem; }
+.report-head .row-actions select { width: auto; }
+.report-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 1.3rem; margin-top: 1rem; }
+@media (max-width: 900px) { .report-cols { grid-template-columns: 1fr; } }
+
+/* Zimmet geçmişi */
+.hist-list { list-style: none; padding: 0; margin: .5rem 0 0; font-size: .88rem; }
+.hist-list li { padding: .45rem 0; border-bottom: 1px solid var(--line); }
+.hist-list small { color: var(--muted); display: block; }

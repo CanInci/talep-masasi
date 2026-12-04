@@ -176,6 +176,11 @@ function createApp(pool, opts = {}) {
 
   app.get('/health', (req, res) => res.json({ ok: true }));
 
+  // ---- E-postadan talep (gizli anahtarla; giriş gerektirmez) ----
+  const extras = require('./routes/extras');
+  const inboundCtx = {};
+  extras.inboundRoute(app, inboundCtx);
+
   // ---- Bundan sonrası giriş gerektirir ----
   app.use((req, res, next) => {
     if (req.user) return next();
@@ -186,6 +191,19 @@ function createApp(pool, opts = {}) {
 
   // Uygulama kullanıldıkça SLA kontrolü de tetiklenir (Render uykudan uyandığında da çalışsın)
   app.use((req, res, next) => { if (!opts.disableSlaMonitor) slaMonitor.maybeCheck(pool); next(); });
+
+  // Aktif duyurular (planlı bakım vb.) üst bantta gösterilir; 30 sn önbellek
+  let annCache = { at: 0, rows: [] };
+  const clearAnnouncementCache = () => { annCache = { at: 0, rows: [] }; };
+  app.use(wrap(async (req, res, next) => {
+    if (Date.now() - annCache.at > 30000) {
+      const r = await pool.query(`SELECT id, message, level, ends_at FROM announcements
+        WHERE is_active AND starts_at <= NOW() AND (ends_at IS NULL OR ends_at > NOW()) ORDER BY id DESC LIMIT 3`).catch(() => ({ rows: [] }));
+      annCache = { at: Date.now(), rows: r.rows };
+    }
+    res.locals.announcements = annCache.rows;
+    next();
+  }));
 
   const deny = (req, res) => (req.path.startsWith('/api/') || req.xhr)
     ? res.status(403).json({ error: 'Yetki yok' }) : res.status(403).render('403');
@@ -387,7 +405,11 @@ function createApp(pool, opts = {}) {
       const un = await pool.query(`SELECT COUNT(*) AS n FROM tickets WHERE assignee_id IS NULL AND status <> 'Çözüldü'`);
       unassigned = Number(un.rows[0].n);
     }
+    const pendingRating = agent ? [] : (await pool.query(
+      `SELECT id, title FROM tickets WHERE status = 'Çözüldü' AND closed_at IS NULL AND (created_by = $1 OR requester = $2) ORDER BY resolved_at DESC LIMIT 3`,
+      [req.user.id, req.user.full_name])).rows;
     res.render('index', {
+      pendingRating,
       myAssets: await myAssets(req.user.id),
       tickets: list.rows, stats, urgent: Number(urgent.rows[0].n), unassigned, f,
       CATEGORIES: cats.map(c => c.name),
@@ -478,8 +500,13 @@ function createApp(pool, opts = {}) {
        ORDER BY created_at DESC LIMIT 5`,
       agent ? [t.id, t.category, keywords(t.title)] : [t.id, t.category, keywords(t.title), req.user.id])).rows;
     const related = await suggestArticles(`${t.title} ${t.subcategory_name || ''}`, 3);
+    const survey = (await pool.query('SELECT rating, feedback, created_at FROM satisfaction_surveys WHERE ticket_id = $1', [t.id])).rows[0] || null;
+    const parent = t.parent_ticket_id ? (await pool.query('SELECT id, title, status FROM tickets WHERE id = $1', [t.parent_ticket_id])).rows[0] : null;
+    const children = (await pool.query('SELECT id, title, status, requester, location FROM tickets WHERE parent_ticket_id = $1 ORDER BY id', [t.id])).rows;
+    const isRequester = t.created_by === req.user.id || t.requester === req.user.full_name;
     res.render('detail', {
-      t, comments: rows.map(c => shapeMsg(c, req.user, files[c.id])), attachments,
+      t, comments: rows.map(c => shapeMsg(c, req.user, files[c.id])), attachments, survey, parent, children, isRequester,
+      autoCloseDays: extras.AUTO_CLOSE_DAYS, err: req.query.err || null,
       agents: agent ? await agentsList() : [], ownerAssets, linkedAssets, slaStatus, similar, related,
       allAssets: agent ? (await pool.query(`SELECT id, asset_tag, name FROM assets ORDER BY asset_tag`)).rows : [],
       msg: MESSAGES[req.query.ok] || null
@@ -555,12 +582,23 @@ function createApp(pool, opts = {}) {
     if (!STATUSES.includes(status)) return res.status(400).send('Geçersiz durum.');
     if (status !== t.status) {
       await pool.query(
-        `UPDATE tickets SET status = $1, updated_at = NOW(), resolved_at = ${status === 'Çözüldü' ? 'NOW()' : 'NULL'} WHERE id = $2`,
+        `UPDATE tickets SET status = $1, updated_at = NOW(), resolved_at = ${status === 'Çözüldü' ? 'NOW()' : 'NULL'}, closed_at = NULL WHERE id = $2`,
         [status, t.id]);
       if (status !== 'Açık') await sla.recordFirstResponse(pool, t.id);
+      // Ana talep çözülünce bağlı talepler de çözülür ve sahiplerine haber verilir
+      if (status === 'Çözüldü') {
+        const kids = (await pool.query(`UPDATE tickets SET status = 'Çözüldü', resolved_at = NOW(), updated_at = NOW()
+          WHERE parent_ticket_id = $1 AND status <> 'Çözüldü' RETURNING id, created_by, status`, [t.id])).rows;
+        for (const k of kids) {
+          await note(k.id, `Ana talep ${app.locals.code(t.id)} çözüldüğü için bu talep de çözüldü`, req.user);
+          log(req, k.id, 'Durum değişti', null, 'Çözüldü (ana talep)');
+          await notify([k.created_by], k.id, `${app.locals.code(k.id)} çözüldü (ana talep ${app.locals.code(t.id)})`, req.user.id);
+        }
+      }
       await note(t.id, `Durum: ${t.status} → ${status}`, req.user);
       log(req, t.id, 'Durum değişti', t.status, status);
-      const extra = status === 'Bilgi Bekleniyor' ? ' — sizden ek bilgi bekleniyor' : '';
+      const extra = status === 'Bilgi Bekleniyor' ? ' — sizden ek bilgi bekleniyor'
+        : status === 'Çözüldü' ? ' — lütfen çözümü değerlendirin' : '';
       await notify([t.created_by], t.id, `${app.locals.code(t.id)} durumu: ${t.status} → ${status}${extra}`, req.user.id);
       fire({ ...t, status }, 'status_changed');
     }
@@ -787,6 +825,12 @@ function createApp(pool, opts = {}) {
   // ---- Gelişmiş arama + toplu işlemler ----
   require('./routes/search')(app, { pool, wrap, requireIT, isAgent, scope, clean, asArray, categoryTree, agentsList,
     STATUSES, PRIORITIES, TEAMS, MESSAGES, note, log, notify, fire, getTicket });
+
+  // ---- Ek özellikler (profil, anket, bağlama, duyuru, zimmet geçmişi, rapor) ----
+  const extraCtx = { pool, wrap, requireIT, requireStaff, requireAdmin, isAgent, getTicket, note, log, notify, fire, agentAudience,
+    itUserIds, clean, scope, MESSAGES, clearAnnouncementCache, saveFiles };
+  extras.routes(app, extraCtx);
+  Object.assign(inboundCtx, extraCtx);
 
   // ---- Varlık Yönetimi (yalnızca IT) ----
   app.get('/assets', requireIT, (req, res) => res.render('assets'));
