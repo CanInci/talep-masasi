@@ -283,6 +283,21 @@ function createAPIRoutes(pool) {
   });
 
   // ============================================
+  // USERS API
+  // ============================================
+  router.get('/users', requireIT, async (req, res) => {
+    try {
+      const result = await pool.query(
+        'SELECT id, full_name, email, role FROM users ORDER BY full_name ASC'
+      );
+      res.json(result.rows);
+    } catch (err) {
+      console.error(err);
+      res.status(500).json({ error: 'Kullanıcılar yüklenemedi' });
+    }
+  });
+
+  // ============================================
   // TIME TRACKING API
   // ============================================
   router.get('/tickets/:id/time', async (req, res) => {
