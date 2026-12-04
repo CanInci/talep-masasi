@@ -452,6 +452,40 @@ function createApp(pool, opts = {}) {
     res.json(r.rows);
   }));
 
+  // ---- Bilgi Bankası ----
+  app.get('/kb', wrap(async (req, res) => {
+    res.render('kb-home', { query: req.query.q || null });
+  }));
+
+  // ---- Raporlar (yalnızca IT) ----
+  app.get('/reports', (req, res, next) => {
+    if (req.user.role !== 'it') return res.status(403).render('403');
+    next();
+  }, wrap(async (req, res) => {
+    res.render('reports');
+  }));
+
+  // ---- Varlık Yönetimi (yalnızca IT) ----
+  app.get('/assets', (req, res, next) => {
+    if (req.user.role !== 'it') return res.status(403).render('403');
+    next();
+  }, wrap(async (req, res) => {
+    res.render('assets');
+  }));
+
+  // ---- Admin Paneli (yalnızca IT) ----
+  app.get('/admin', (req, res, next) => {
+    if (req.user.role !== 'it') return res.status(403).render('403');
+    next();
+  }, wrap(async (req, res) => {
+    res.render('admin');
+  }));
+
+  // ---- Gelişmiş Arama ----
+  app.get('/search', wrap(async (req, res) => {
+    res.render('search');
+  }));
+
   // ---- API Routes (Genişletilmiş özellikler) ----
   try {
     const { createAPIRoutes } = require('./routes/api');
