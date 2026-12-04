@@ -87,7 +87,7 @@ async function initExtended(pool) {
     category VARCHAR(30),
     category_id INTEGER REFERENCES categories(id) ON DELETE SET NULL,
     subcategory_id INTEGER REFERENCES categories(id) ON DELETE SET NULL,
-    priority VARCHAR(10) NOT NULL DEFAULT 'Normal',
+    priority VARCHAR(10) NOT NULL DEFAULT 'Orta',
     status VARCHAR(20) NOT NULL DEFAULT 'Açık',
     description TEXT NOT NULL,
     requester VARCHAR(80) NOT NULL,
@@ -471,11 +471,11 @@ async function seedExtendedData(pool) {
   const slaCount = await pool.query('SELECT COUNT(*) AS n FROM sla_policies');
   if (Number(slaCount.rows[0].n) === 0) {
     await pool.query(`INSERT INTO sla_policies (name, description, priority, first_response_minutes, resolution_minutes)
-      VALUES ('Acil Destek', 'Kritik sistemlerde iş durması', 'Acil', 15, 120)`);
+      VALUES ('Acil Destek', 'Kritik sistemlerde iş durması (kasa/POS)', 'Acil', 15, 120)`);
     await pool.query(`INSERT INTO sla_policies (name, description, priority, first_response_minutes, resolution_minutes)
       VALUES ('Yüksek Öncelik', 'İş akışını etkileyen sorunlar', 'Yüksek', 30, 480)`);
     await pool.query(`INSERT INTO sla_policies (name, description, priority, first_response_minutes, resolution_minutes)
-      VALUES ('Normal Destek', 'Standart destek talepleri', 'Normal', 120, 1440)`);
+      VALUES ('Orta Öncelik', 'Standart destek talepleri', 'Orta', 120, 1440)`);
     await pool.query(`INSERT INTO sla_policies (name, description, priority, first_response_minutes, resolution_minutes)
       VALUES ('Düşük Öncelik', 'Acil olmayan talepler', 'Düşük', 480, 2880)`);
     console.log('✓ SLA politikaları oluşturuldu');

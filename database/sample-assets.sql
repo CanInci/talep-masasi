@@ -1,5 +1,5 @@
 -- Örnek Varlıklar Ekle
-INSERT INTO assets (asset_tag, name, type, brand, model, serial_number, status, location, department, assigned_to, purchase_date, warranty_until, notes)
+INSERT INTO assets (asset_tag, name, type, brand, model, serial_number, status, location, department, assigned_to, purchase_date, warranty_expiry, notes)
 VALUES
   ('TROY-MAC-001', 'MacBook Pro 14" M3', 'Laptop', 'Apple', 'MacBook Pro 14 M3', 'C02ZL7UXMD6R', 'active', 'Merkez Ofis', 'IT', NULL, '2024-01-15', '2027-01-15', 'IT departmanı için satın alındı'),
   ('TROY-MAC-002', 'MacBook Air 13" M2', 'Laptop', 'Apple', 'MacBook Air 13 M2', 'C02ZK8BXJG5H', 'active', 'Merkez Ofis', 'Muhasebe', 2, '2024-02-10', '2027-02-10', 'Muhasebe birimi'),

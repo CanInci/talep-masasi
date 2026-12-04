@@ -84,6 +84,10 @@ document.querySelectorAll('.demo-acc').forEach(function (b) {
     var b = el('div', 'bub');
     b.appendChild(el('b', 'who', m.mine ? 'Siz' : m.author));
     b.appendChild(el('p', '', m.body));
+    (m.files || []).forEach(function (f) {
+      var a = el('a', 'msg-file', '📎 ' + f.name); a.href = '/attachments/' + f.id; a.target = '_blank'; a.rel = 'noopener';
+      b.appendChild(a);
+    });
     b.appendChild(el('time', '', m.time));
     row.appendChild(b); return row;
   }
@@ -114,14 +118,35 @@ document.querySelectorAll('.demo-acc').forEach(function (b) {
   document.addEventListener('visibilitychange', poll);
 
   var sending = false;
+  var fileInput = document.getElementById('chatFiles'), fileList = document.getElementById('chatFileList');
+  function showFiles() {
+    if (!fileList) return;
+    fileList.textContent = '';
+    Array.prototype.forEach.call(fileInput.files, function (f) { fileList.appendChild(el('span', 'chip', '📎 ' + f.name)); });
+  }
+  if (fileInput) fileInput.addEventListener('change', showFiles);
   function send() {
     var body = box.value.trim();
-    if (!body || sending) return;
+    var hasFiles = fileInput && fileInput.files.length > 0;
+    if ((!body && !hasFiles) || sending) return;
     sending = true;
-    fetch('/tickets/' + tid + '/messages', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ body: body }) })
-      .then(function (r) { return r.ok ? r.json() : Promise.reject(); })
-      .then(function (d) { box.value = ''; box.style.height = ''; add([d.message]); list.scrollTop = list.scrollHeight; })
-      .catch(function () { alert('Mesaj gönderilemedi, tekrar deneyin.'); })
+    var opts;
+    if (hasFiles) {
+      var fd = new FormData();
+      fd.append('body', body);
+      Array.prototype.forEach.call(fileInput.files, function (f) { fd.append('files', f, f.name); });
+      opts = { method: 'POST', body: fd };
+    } else {
+      opts = { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ body: body }) };
+    }
+    fetch('/tickets/' + tid + '/messages', opts)
+      .then(function (r) { return r.json().then(function (d) { return r.ok ? d : Promise.reject(d); }); })
+      .then(function (d) {
+        box.value = ''; box.style.height = '';
+        if (fileInput) { fileInput.value = ''; showFiles(); }
+        add([d.message]); list.scrollTop = list.scrollHeight;
+      })
+      .catch(function (d) { alert((d && d.error) || 'Mesaj gönderilemedi, tekrar deneyin.'); })
       .then(function () { sending = false; box.focus(); });
   }
   form.addEventListener('submit', function (e) { e.preventDefault(); send(); });

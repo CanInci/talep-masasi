@@ -1,100 +1,73 @@
+// Dosya yükleme: dosyalar bellekte alınır ve veritabanına (attachments.data) yazılır.
+// Render'ın diski geçicidir (her deploy/yeniden başlatmada silinir); Neon kalıcıdır.
 const multer = require('multer');
 const path = require('path');
-const fs = require('fs');
-const crypto = require('crypto');
 
-// Uploads klasörünü oluştur
-const uploadsDir = path.join(__dirname, '..', 'uploads');
-if (!fs.existsSync(uploadsDir)) {
-  fs.mkdirSync(uploadsDir, { recursive: true });
+const MAX_FILE_SIZE = Number(process.env.MAX_FILE_SIZE) || 10 * 1024 * 1024; // 10 MB
+const MAX_FILES = 5;
+
+const ALLOWED_MIMES = [
+  'image/jpeg', 'image/jpg', 'image/png', 'image/gif', 'image/webp', 'image/heic', 'image/heif',
+  'application/pdf',
+  'application/msword', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  'application/vnd.ms-excel', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  'text/csv', 'text/plain', 'application/csv',
+  'application/zip', 'application/x-zip-compressed', 'application/x-rar-compressed', 'application/vnd.rar',
+  'application/octet-stream' // bazı tarayıcılar .log / .csv dosyalarını böyle gönderir
+];
+const ALLOWED_EXTS = ['.jpg', '.jpeg', '.png', '.gif', '.webp', '.heic', '.heif', '.pdf', '.doc', '.docx',
+  '.xls', '.xlsx', '.csv', '.txt', '.log', '.zip', '.rar'];
+
+function fileFilter(req, file, cb) {
+  const ext = path.extname(file.originalname || '').toLowerCase();
+  if (!ALLOWED_EXTS.includes(ext) || !ALLOWED_MIMES.includes(file.mimetype)) {
+    return cb(new multer.MulterError('LIMIT_UNEXPECTED_FILE', `${file.originalname}: desteklenmeyen dosya türü`));
+  }
+  cb(null, true);
 }
 
-// Dosya depolama ayarları
-const storage = multer.diskStorage({
-  destination: function (req, file, cb) {
-    cb(null, uploadsDir);
-  },
-  filename: function (req, file, cb) {
-    // Güvenli dosya adı: timestamp + random + orijinal uzantı
-    const ext = path.extname(file.originalname);
-    const randomName = crypto.randomBytes(16).toString('hex');
-    const timestamp = Date.now();
-    cb(null, `${timestamp}-${randomName}${ext}`);
-  }
-});
-
-// Dosya filtresi (güvenlik)
-const fileFilter = (req, file, cb) => {
-  // İzin verilen dosya tipleri
-  const allowedMimes = [
-    'image/jpeg',
-    'image/jpg',
-    'image/png',
-    'image/gif',
-    'image/webp',
-    'application/pdf',
-    'application/msword',
-    'application/vnd.openxmlformats-officedocument.wordprocessingml.document', // .docx
-    'application/vnd.ms-excel',
-    'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', // .xlsx
-    'text/csv',
-    'text/plain',
-    'application/zip',
-    'application/x-rar-compressed'
-  ];
-
-  // Tehlikeli uzantıları engelle
-  const dangerousExts = ['.exe', '.bat', '.cmd', '.sh', '.ps1', '.msi', '.scr', '.vbs', '.js'];
-  const ext = path.extname(file.originalname).toLowerCase();
-
-  if (dangerousExts.includes(ext)) {
-    return cb(new Error('Bu dosya türü güvenlik nedeniyle yüklenemez'), false);
-  }
-
-  if (allowedMimes.includes(file.mimetype)) {
-    cb(null, true);
-  } else {
-    cb(new Error('Desteklenmeyen dosya türü. İzin verilen: resim, PDF, Word, Excel, CSV, ZIP'), false);
-  }
-};
-
-// Multer yapılandırması
 const upload = multer({
-  storage: storage,
-  fileFilter: fileFilter,
-  limits: {
-    fileSize: 10 * 1024 * 1024, // 10 MB limit
-    files: 5 // Aynı anda en fazla 5 dosya
-  }
+  storage: multer.memoryStorage(),
+  fileFilter,
+  limits: { fileSize: MAX_FILE_SIZE, files: MAX_FILES }
 });
 
-// Dosya silme fonksiyonu
-function deleteFile(filename) {
-  const filePath = path.join(uploadsDir, filename);
-  if (fs.existsSync(filePath)) {
-    fs.unlinkSync(filePath);
-    return true;
-  }
-  return false;
+// Multer hatalarını kullanıcı dostu Türkçe mesaja çevir
+function uploadError(err) {
+  if (!err) return null;
+  if (err.code === 'LIMIT_FILE_SIZE') return `Dosya çok büyük (en fazla ${MAX_FILE_SIZE / 1024 / 1024} MB).`;
+  if (err.code === 'LIMIT_FILE_COUNT') return `En fazla ${MAX_FILES} dosya yüklenebilir.`;
+  if (err.code === 'LIMIT_UNEXPECTED_FILE') return err.field && err.field.includes(':') ? err.field : 'Desteklenmeyen dosya türü.';
+  return 'Dosya yüklenemedi.';
 }
 
-// Dosya bilgisi alma
-function getFileInfo(filename) {
-  const filePath = path.join(uploadsDir, filename);
-  if (fs.existsSync(filePath)) {
-    const stats = fs.statSync(filePath);
-    return {
-      exists: true,
-      size: stats.size,
-      path: filePath
-    };
-  }
-  return { exists: false };
+// Hata durumunda isteği düşürmeden req.uploadError alanına yazar
+function acceptFiles(field = 'attachments') {
+  const mw = upload.array(field, MAX_FILES);
+  return (req, res, next) => mw(req, res, err => {
+    req.uploadError = uploadError(err);
+    if (!req.files) req.files = [];
+    next();
+  });
 }
 
-module.exports = {
-  upload,
-  deleteFile,
-  getFileInfo,
-  uploadsDir
-};
+// Türkçe dosya adlarını düzgün çöz (multer latin1 olarak okur)
+function originalName(file) {
+  try { return Buffer.from(file.originalname, 'latin1').toString('utf8'); } catch (e) { return file.originalname; }
+}
+
+async function saveFiles(pool, files, { ticketId, commentId = null, userId }) {
+  const saved = [];
+  for (const f of files || []) {
+    const name = originalName(f).slice(0, 250);
+    const r = await pool.query(
+      `INSERT INTO attachments (ticket_id, comment_id, filename, original_name, mime_type, file_size, storage_path, data, uploaded_by)
+       VALUES ($1,$2,$3,$4,$5,$6,'db',$7,$8)
+       RETURNING id, ticket_id, comment_id, original_name, mime_type, file_size, created_at`,
+      [ticketId, commentId, name, name, f.mimetype, f.size, f.buffer, userId]);
+    saved.push(r.rows[0]);
+  }
+  return saved;
+}
+
+module.exports = { upload, acceptFiles, saveFiles, uploadError, MAX_FILE_SIZE, MAX_FILES };

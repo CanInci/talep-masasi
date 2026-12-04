@@ -14,7 +14,7 @@
   <label class="field <%= errors.title ? 'bad' : '' %>">
     <span>Konu <strong>*</strong></span>
     <input name="title" id="ticketTitle" maxlength="120" required minlength="5" value="<%= t.title || '' %>" placeholder="Sorunu kısaca özetleyin">
-    <% if (errors.title) { %><em><%= errors.title %></em><% } %>
+    <em class="err" data-err="title"><%= errors.title || '' %></em>
   </label>
 
   <!-- KB Önerileri (title yazılınca gösterilecek) -->
@@ -30,17 +30,18 @@
   <div class="row two">
     <label class="field <%= errors.category ? 'bad' : '' %>">
       <span>Ana Kategori <strong>*</strong></span>
-      <select name="category_id" id="mainCategory" required>
+      <select name="category_id" id="mainCategory" required data-selected="<%= t.category_id || '' %>">
         <option value="">Kategori seçin</option>
       </select>
-      <% if (errors.category) { %><em><%= errors.category %></em><% } %>
+      <em class="err" data-err="category"><%= errors.category || '' %></em>
     </label>
 
-    <label class="field" id="subcategoryField" style="display: none;">
-      <span>Alt Kategori</span>
-      <select name="subcategory_id" id="subCategory">
+    <label class="field <%= errors.subcategory ? 'bad' : '' %>" id="subcategoryField" style="display: none;">
+      <span>Alt Kategori <strong>*</strong></span>
+      <select name="subcategory_id" id="subCategory" data-selected="<%= t.subcategory_id || '' %>">
         <option value="">Alt kategori seçin</option>
       </select>
+      <em class="err" data-err="subcategory"><%= errors.subcategory || '' %></em>
     </label>
   </div>
 
@@ -51,23 +52,23 @@
       <select name="priority" required>
         <% PRIORITIES.forEach(c => { %><option <%= t.priority === c ? 'selected' : '' %>><%= c %></option><% }) %>
       </select>
-      <% if (errors.priority) { %><em><%= errors.priority %></em><% } %>
+      <em class="err" data-err="priority"><%= errors.priority || '' %></em>
     </label>
 
     <% if (isIT) { %>
     <label class="field <%= errors.requester ? 'bad' : '' %>">
       <span>Talep Sahibi <strong>*</strong></span>
       <input name="requester" maxlength="80" required minlength="2" value="<%= t.requester || '' %>" placeholder="Ad Soyad veya birim">
-      <% if (errors.requester) { %><em><%= errors.requester %></em><% } %>
+      <em class="err" data-err="requester"><%= errors.requester || '' %></em>
     </label>
 
+    <% } %>
     <label class="field">
-      <span>Lokasyon</span>
-      <select name="location_id" id="locationSelect">
+      <span>Mağaza / Lokasyon</span>
+      <select name="location" id="locationSelect" data-selected="<%= t.location || '' %>">
         <option value="">Lokasyon seçin</option>
       </select>
     </label>
-    <% } %>
   </div>
 
   <% if (!isIT) { %>
@@ -84,7 +85,7 @@
 • Ne zaman başladı?
 • Hata mesajı var mı?
 • Kimleri etkiliyor?"><%= t.description || '' %></textarea>
-    <% if (errors.description) { %><em><%= errors.description %></em><% } %>
+    <em class="err" data-err="description"><%= errors.description || '' %></em>
   </label>
 
   <!-- Dosya Yükleme -->
@@ -94,11 +95,14 @@
       <div class="dropzone-message">
         <span class="icon">📎</span>
         <p><strong>Dosyaları buraya sürükleyin</strong> veya tıklayarak seçin</p>
-        <p class="hint">PNG, JPG, PDF, Excel, Word, TXT, CSV, ZIP</p>
+        <p class="hint">Ekran görüntüsü, log, Excel/CSV şablonu · PNG, JPG, PDF, XLSX, CSV, TXT, LOG, ZIP</p>
       </div>
-      <input type="file" id="fileInput" name="attachments" multiple accept="image/*,.pdf,.doc,.docx,.xls,.xlsx,.txt,.csv,.zip" style="display: none;">
+      <button type="button" class="btn camera-btn" id="cameraBtn">📷 Fotoğraf çek</button>
+      <input type="file" id="cameraInput" accept="image/*" capture="environment" style="display: none;">
+      <input type="file" id="fileInput" multiple accept="image/*,.pdf,.doc,.docx,.xls,.xlsx,.txt,.log,.csv,.zip,.rar" style="display: none;">
     </div>
     <div id="fileList" class="file-list"></div>
+    <em class="err" data-err="attachments"><%= errors.attachments || '' %></em>
   </div>
 
   <!-- Butonlar -->
@@ -194,282 +198,211 @@
 </style>
 
 <script>
-// Kategorileri yükle
-async function loadCategories() {
-  try {
-    const res = await fetch('/api/categories');
-    const categories = await res.json();
+(function () {
+  const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const form = document.getElementById('ticketForm');
+  const mainSelect = document.getElementById('mainCategory');
+  const subField = document.getElementById('subcategoryField');
+  const subSelect = document.getElementById('subCategory');
+  let categories = [];
 
-    const mainSelect = document.getElementById('mainCategory');
-    categories.forEach(cat => {
-      if (!cat.parent_id) { // Sadece ana kategoriler
-        const option = document.createElement('option');
-        option.value = cat.id;
-        option.textContent = cat.name;
-        option.dataset.icon = cat.icon || '';
-        mainSelect.appendChild(option);
-      }
+  // ---- Dinamik kategori: ana kategori seçilince alt kategoriler açılır ----
+  function fillSubs(selected) {
+    subSelect.innerHTML = '<option value="">Alt kategori seçin</option>';
+    const main = categories.find(c => String(c.id) === mainSelect.value);
+    const subs = main ? (main.subcategories || []) : [];
+    subs.forEach(sub => {
+      const o = document.createElement('option');
+      o.value = sub.id; o.textContent = sub.name;
+      if (String(sub.id) === String(selected)) o.selected = true;
+      subSelect.appendChild(o);
     });
-
-    // Ana kategori değişince alt kategorileri yükle
-    mainSelect.addEventListener('change', async function() {
-      const subField = document.getElementById('subcategoryField');
-      const subSelect = document.getElementById('subCategory');
-      subSelect.innerHTML = '<option value="">Alt kategori seçin</option>';
-
-      if (this.value) {
-        const subs = categories.filter(c => c.parent_id == this.value);
-        if (subs.length > 0) {
-          subs.forEach(sub => {
-            const option = document.createElement('option');
-            option.value = sub.id;
-            option.textContent = sub.name;
-            subSelect.appendChild(option);
-          });
-          subField.style.display = 'block';
-        } else {
-          subField.style.display = 'none';
-        }
-
-        // Kategori özel alanlarını yükle
-        loadCategoryFields(this.value);
-      } else {
-        subField.style.display = 'none';
-        document.getElementById('customFields').innerHTML = '';
-      }
-    });
-
-  } catch (err) {
-    console.error('Kategoriler yüklenemedi:', err);
+    subField.style.display = subs.length ? '' : 'none';
+    subSelect.required = subs.length > 0;
   }
-}
-
-// Lokasyonları yükle
-async function loadLocations() {
-  try {
-    const res = await fetch('/api/locations');
-    const locations = await res.json();
-
-    const locationSelect = document.getElementById('locationSelect');
-    if (locationSelect) {
-      locations.forEach(location => {
-        const option = document.createElement('option');
-        option.value = location;
-        option.textContent = location;
-        locationSelect.appendChild(option);
+  async function loadCategories() {
+    try {
+      categories = await fetch('/api/categories').then(r => r.json());
+      categories.forEach(cat => {
+        const o = document.createElement('option');
+        o.value = cat.id; o.textContent = (cat.icon ? cat.icon + ' ' : '') + cat.name;
+        mainSelect.appendChild(o);
       });
-    }
-  } catch (err) {
-    console.error('Lokasyonlar yüklenemedi:', err);
+      if (mainSelect.dataset.selected) {
+        mainSelect.value = mainSelect.dataset.selected;
+        fillSubs(subSelect.dataset.selected);
+        if (mainSelect.value) loadCategoryFields(mainSelect.value);
+      }
+    } catch (err) { console.error('Kategoriler yüklenemedi:', err); }
   }
-}
+  mainSelect.addEventListener('change', function () {
+    fillSubs('');
+    if (this.value) loadCategoryFields(this.value); else document.getElementById('customFields').innerHTML = '';
+  });
 
-// Kategori özel alanlarını yükle
-async function loadCategoryFields(categoryId) {
-  try {
-    const res = await fetch(`/api/categories/${categoryId}/fields`);
-    const fields = await res.json();
+  async function loadLocations() {
+    const sel = document.getElementById('locationSelect');
+    if (!sel) return;
+    try {
+      const locations = await fetch('/api/locations').then(r => r.json());
+      locations.forEach(l => {
+        const o = document.createElement('option');
+        o.value = l; o.textContent = l;
+        if (l === sel.dataset.selected) o.selected = true;
+        sel.appendChild(o);
+      });
+    } catch (err) { console.error('Lokasyonlar yüklenemedi:', err); }
+  }
 
+  // Kategoriye özel ek alanlar
+  async function loadCategoryFields(categoryId) {
     const container = document.getElementById('customFields');
     container.innerHTML = '';
-
-    if (fields.length > 0) {
+    try {
+      const fields = await fetch(`/api/categories/${categoryId}/fields`).then(r => r.json());
       fields.forEach(field => {
         const label = document.createElement('label');
         label.className = 'field';
-
         const span = document.createElement('span');
         span.textContent = field.field_label;
-        if (field.is_required) {
-          const req = document.createElement('strong');
-          req.textContent = ' *';
-          span.appendChild(req);
-        }
+        if (field.is_required) { const req = document.createElement('strong'); req.textContent = ' *'; span.appendChild(req); }
         label.appendChild(span);
-
         let input;
-        if (field.field_type === 'textarea') {
-          input = document.createElement('textarea');
-          input.rows = 3;
-        } else if (field.field_type === 'select') {
+        if (field.field_type === 'textarea') { input = document.createElement('textarea'); input.rows = 3; }
+        else if (field.field_type === 'select') {
           input = document.createElement('select');
-          const opts = JSON.parse(field.field_options || '[]');
-          const emptyOpt = document.createElement('option');
-          emptyOpt.value = '';
-          emptyOpt.textContent = 'Seçin';
-          input.appendChild(emptyOpt);
-          opts.forEach(opt => {
-            const option = document.createElement('option');
-            option.value = opt;
-            option.textContent = opt;
-            input.appendChild(option);
-          });
-        } else {
-          input = document.createElement('input');
-          input.type = field.field_type;
-        }
-
+          let opts = field.field_options || [];
+          if (typeof opts === 'string') { try { opts = JSON.parse(opts); } catch (e) { opts = []; } }
+          input.appendChild(new Option('Seçin', ''));
+          opts.forEach(opt => input.appendChild(new Option(opt, opt)));
+        } else { input = document.createElement('input'); input.type = field.field_type || 'text'; }
         input.name = `custom_${field.field_name}`;
-        input.required = field.is_required;
+        input.required = Boolean(field.is_required);
         label.appendChild(input);
         container.appendChild(label);
       });
-    }
-  } catch (err) {
-    console.error('Özel alanlar yüklenemedi:', err);
-  }
-}
-
-// KB Önerileri
-let kbTimeout;
-document.getElementById('ticketTitle').addEventListener('input', function() {
-  clearTimeout(kbTimeout);
-  const query = this.value.trim();
-
-  if (query.length < 5) {
-    document.getElementById('kbSuggestions').style.display = 'none';
-    return;
+    } catch (err) { console.error('Özel alanlar yüklenemedi:', err); }
   }
 
-  kbTimeout = setTimeout(async () => {
-    try {
-      const res = await fetch(`/api/kb/search?q=${encodeURIComponent(query)}&limit=3`);
-      const articles = await res.json();
-
-      if (articles.length > 0) {
-        const list = document.getElementById('kbList');
-        list.innerHTML = articles.map(a => `
-          <div class="kb-article">
-            <a href="/kb/${a.slug}" target="_blank">${a.title}</a>
-            <a class="btn ghost small" href="/kb/${a.slug}" target="_blank">Görüntüle</a>
-          </div>
-        `).join('');
-        document.getElementById('kbSuggestions').style.display = 'block';
-      } else {
-        document.getElementById('kbSuggestions').style.display = 'none';
-      }
-    } catch (err) {
-      console.error('KB önerileri yüklenemedi:', err);
-    }
-  }, 500);
-});
-
-// Dosya Yükleme
-const dropzone = document.getElementById('dropzone');
-const fileInput = document.getElementById('fileInput');
-const fileList = document.getElementById('fileList');
-let selectedFiles = [];
-
-dropzone.addEventListener('click', () => fileInput.click());
-
-dropzone.addEventListener('dragover', (e) => {
-  e.preventDefault();
-  dropzone.classList.add('drag-over');
-});
-
-dropzone.addEventListener('dragleave', () => {
-  dropzone.classList.remove('drag-over');
-});
-
-dropzone.addEventListener('drop', (e) => {
-  e.preventDefault();
-  dropzone.classList.remove('drag-over');
-  handleFiles(e.dataTransfer.files);
-});
-
-fileInput.addEventListener('change', (e) => {
-  handleFiles(e.target.files);
-});
-
-function handleFiles(files) {
-  Array.from(files).forEach(file => {
-    if (selectedFiles.length >= 5) {
-      alert('Maksimum 5 dosya yükleyebilirsiniz.');
-      return;
-    }
-    if (file.size > 10 * 1024 * 1024) {
-      alert(`${file.name} çok büyük (max 10 MB)`);
-      return;
-    }
-    selectedFiles.push(file);
-  });
-  renderFileList();
-}
-
-function renderFileList() {
-  fileList.innerHTML = selectedFiles.map((file, idx) => `
-    <div class="file-item">
-      <div class="file-info">
-        <span class="file-icon">${getFileIcon(file.type)}</span>
-        <div class="file-details">
-          <span class="file-name">${file.name}</span>
-          <span class="file-size">${formatFileSize(file.size)}</span>
-        </div>
-      </div>
-      <button type="button" class="file-remove" onclick="removeFile(${idx})">Kaldır</button>
-    </div>
-  `).join('');
-}
-
-function removeFile(idx) {
-  selectedFiles.splice(idx, 1);
-  renderFileList();
-}
-
-function getFileIcon(type) {
-  if (type.includes('image')) return '🖼️';
-  if (type.includes('pdf')) return '📄';
-  if (type.includes('excel') || type.includes('spreadsheet')) return '📊';
-  if (type.includes('word') || type.includes('document')) return '📝';
-  if (type.includes('zip')) return '📦';
-  return '📎';
-}
-
-function formatFileSize(bytes) {
-  if (bytes < 1024) return bytes + ' B';
-  if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + ' KB';
-  return (bytes / (1024 * 1024)).toFixed(1) + ' MB';
-}
-
-// Form submit
-document.getElementById('ticketForm').addEventListener('submit', async function(e) {
-  e.preventDefault();
-
-  const formData = new FormData(this);
-
-  // Dosyaları ekle
-  selectedFiles.forEach(file => {
-    formData.append('attachments', file);
+  // ---- Başlık yazılırken bilgi bankasından çözüm öner ----
+  let kbTimeout;
+  document.getElementById('ticketTitle').addEventListener('input', function () {
+    clearTimeout(kbTimeout);
+    const query = this.value.trim();
+    const box = document.getElementById('kbSuggestions');
+    if (query.length < 4) { box.style.display = 'none'; return; }
+    kbTimeout = setTimeout(async () => {
+      try {
+        const articles = await fetch(`/api/kb/search?q=${encodeURIComponent(query)}&limit=3`).then(r => r.json());
+        if (articles.length) {
+          document.getElementById('kbList').innerHTML = articles.map(a => `
+            <div class="kb-article">
+              <span><a href="/kb/${encodeURIComponent(a.slug)}" target="_blank">${esc(a.title)}</a>
+              ${a.excerpt ? `<small class="muted" style="display:block">${esc(a.excerpt).slice(0, 140)}</small>` : ''}</span>
+              <a class="btn ghost small" href="/kb/${encodeURIComponent(a.slug)}" target="_blank">Görüntüle</a>
+            </div>`).join('');
+          box.style.display = 'block';
+        } else box.style.display = 'none';
+      } catch (err) { console.error('KB önerileri yüklenemedi:', err); }
+    }, 400);
   });
 
-  const submitBtn = document.getElementById('submitBtn');
-  submitBtn.disabled = true;
-  submitBtn.innerHTML = '<span class="icon">⏳</span> Gönderiliyor...';
+  // ---- Dosya ekleme: sürükle-bırak, seç, telefondan fotoğraf ----
+  const dropzone = document.getElementById('dropzone');
+  const fileInput = document.getElementById('fileInput');
+  const cameraInput = document.getElementById('cameraInput');
+  const fileList = document.getElementById('fileList');
+  const MAX = 5, MAX_SIZE = 10 * 1024 * 1024;
+  let selectedFiles = [];
 
-  try {
-    const res = await fetch(this.action, {
-      method: 'POST',
-      body: formData
+  dropzone.addEventListener('click', () => fileInput.click());
+  document.getElementById('cameraBtn').addEventListener('click', e => { e.stopPropagation(); cameraInput.click(); });
+  dropzone.addEventListener('dragover', e => { e.preventDefault(); dropzone.classList.add('drag-over'); });
+  dropzone.addEventListener('dragleave', () => dropzone.classList.remove('drag-over'));
+  dropzone.addEventListener('drop', e => { e.preventDefault(); dropzone.classList.remove('drag-over'); handleFiles(e.dataTransfer.files); });
+  fileInput.addEventListener('change', e => { handleFiles(e.target.files); fileInput.value = ''; });
+  cameraInput.addEventListener('change', e => { handleFiles(e.target.files); cameraInput.value = ''; });
+  // Panodan ekran görüntüsü yapıştırma (Ctrl+V)
+  document.addEventListener('paste', e => {
+    const files = Array.from((e.clipboardData || {}).files || []);
+    if (files.length) handleFiles(files);
+  });
+
+  function handleFiles(files) {
+    Array.from(files).forEach(file => {
+      if (selectedFiles.length >= MAX) { alert(`En fazla ${MAX} dosya ekleyebilirsiniz.`); return; }
+      if (file.size > MAX_SIZE) { alert(`${file.name} çok büyük (en fazla 10 MB)`); return; }
+      selectedFiles.push(file);
     });
-
-    if (res.ok) {
-      window.location.href = '/';
-    } else {
-      alert('Bir hata oluştu. Lütfen tekrar deneyin.');
-      submitBtn.disabled = false;
-      submitBtn.innerHTML = '<span class="icon">✓</span> <%= mode === "new" ? "Talebi Oluştur" : "Değişiklikleri Kaydet" %>';
-    }
-  } catch (err) {
-    console.error(err);
-    alert('Bağlantı hatası. Lütfen internet bağlantınızı kontrol edin.');
-    submitBtn.disabled = false;
-    submitBtn.innerHTML = '<span class="icon">✓</span> <%= mode === "new" ? "Talebi Oluştur" : "Değişiklikleri Kaydet" %>';
+    renderFileList();
   }
-});
+  function renderFileList() {
+    fileList.innerHTML = selectedFiles.map((file, idx) => `
+      <div class="file-item">
+        <div class="file-info">
+          <span class="file-icon">${getFileIcon(file.type)}</span>
+          <div class="file-details">
+            <span class="file-name">${esc(file.name)}</span>
+            <span class="file-size">${formatFileSize(file.size)}</span>
+          </div>
+        </div>
+        <button type="button" class="file-remove" data-idx="${idx}">Kaldır</button>
+      </div>`).join('');
+  }
+  fileList.addEventListener('click', e => {
+    const b = e.target.closest('.file-remove');
+    if (b) { selectedFiles.splice(Number(b.dataset.idx), 1); renderFileList(); }
+  });
+  function getFileIcon(type) {
+    type = type || '';
+    if (type.includes('image')) return '🖼️';
+    if (type.includes('pdf')) return '📄';
+    if (type.includes('excel') || type.includes('spreadsheet') || type.includes('csv')) return '📊';
+    if (type.includes('word') || type.includes('document')) return '📝';
+    if (type.includes('zip') || type.includes('rar')) return '📦';
+    return '📎';
+  }
+  function formatFileSize(bytes) {
+    if (bytes < 1024) return bytes + ' B';
+    if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + ' KB';
+    return (bytes / (1024 * 1024)).toFixed(1) + ' MB';
+  }
 
-// Sayfa yüklenince kategorileri ve lokasyonları yükle
-loadCategories();
-loadLocations();
+  // ---- Gönder: alanlar + dosyalar tek istekte ----
+  const submitBtn = document.getElementById('submitBtn');
+  const submitHTML = submitBtn.innerHTML;
+  function showErrors(errors) {
+    form.querySelectorAll('[data-err]').forEach(el => {
+      const msg = errors[el.dataset.err] || '';
+      el.textContent = msg;
+      const field = el.closest('.field');
+      if (field) field.classList.toggle('bad', Boolean(msg));
+    });
+    const first = form.querySelector('.field.bad');
+    if (first) first.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  }
+  form.addEventListener('submit', async function (e) {
+    e.preventDefault();
+    const formData = new FormData(form);
+    selectedFiles.forEach(file => formData.append('attachments', file, file.name));
+    submitBtn.disabled = true;
+    submitBtn.innerHTML = '<span class="icon">⏳</span> Gönderiliyor...';
+    try {
+      const res = await fetch(form.action, { method: 'POST', body: formData, headers: { 'X-Requested-With': 'fetch', Accept: 'application/json' } });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok && data.redirect) { window.location.href = data.redirect; return; }
+      if (data.errors) showErrors(data.errors); else alert('Bir hata oluştu. Lütfen tekrar deneyin.');
+    } catch (err) {
+      console.error(err);
+      alert('Bağlantı hatası. Lütfen internet bağlantınızı kontrol edin.');
+    }
+    submitBtn.disabled = false;
+    submitBtn.innerHTML = submitHTML;
+  });
+
+  loadCategories();
+  loadLocations();
+})();
 </script>
 
 <%- include('partials/footer') %>

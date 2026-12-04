@@ -373,3 +373,29 @@ BİLP2135 Web Programlama II - Dönem Projesi
 ## 📞 Destek
 
 Sorularınız için issue açabilir veya pull request gönderebilirsiniz.
+
+---
+
+## Güncelleme (Aralık 2026): eksik özellikler tamamlandı
+
+**Kurulum değişikliği:** Uygulama her açılışta veritabanını otomatik hazırlıyor: temel ve genişletilmiş şema, geçişler, örnek veriler. Render'da `npm run init-extended` çalıştırmanız **gerekmez**.
+
+**Roller (RBAC)**
+
+| Hesap | Rol | Parola |
+|---|---|---|
+| `admin` | Sistem Yöneticisi: her şey ve Admin paneli | `IT_PASSWORD` |
+| `it` | Destek Uzmanı: tüm talepler, iç not, varlıklar | `IT_PASSWORD` |
+| `yonetici` | Birim Yöneticisi: kendi departmanının talepleri, pano, SLA uyarıları | `USER_PASSWORD` |
+| `magaza`, `depo`, `muhasebe`, `ik` | Standart Kullanıcı | `USER_PASSWORD` |
+
+**Yeni ortam değişkenleri (opsiyonel)**
+
+- `APP_URL`: Teams/Slack bildirimlerindeki "Talebi görüntüle" bağlantısı için (örn. `https://troy-talep-masasi.onrender.com`)
+- `LOAD_SAMPLE_DATA=false`: örnek KB makaleleri, hazır yanıtlar ve varlıklar yüklenmesin
+
+**Notlar**
+
+- Ek dosyalar Neon veritabanında saklanır (Render'ın diski her deploy'da silindiği için). Dosya başına en fazla 10 MB, talep başına 5 dosya.
+- SLA kontrolü dakikada bir çalışır. Render ücretsiz planda uygulama uyuduğunda, uyandığı ilk istekte kontrol yapılır.
+- Test: `TEST_DATABASE_URL=postgresql://... npm test` (boş bir test veritabanı kullanın).

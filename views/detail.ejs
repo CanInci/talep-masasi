@@ -7,51 +7,82 @@
   <h1><%= t.title %></h1>
   <div class="head-actions">
     <% if (isIT) { %>
-    <a class="btn" href="/tickets/<%= t.id %>/edit">Düzenle</a>
-    <button class="btn" onclick="showTimeTracker()">⏱️ Zaman Ekle</button>
-    <form method="post" action="/tickets/<%= t.id %>/delete" data-confirm="Bu talep kalıcı olarak silinecek. Devam edilsin mi?" style="display: inline;">
-      <button class="btn danger" type="submit">Sil</button>
-    </form>
+      <% if (!t.assignee_user_id || t.assignee_user_id !== user.id) { %>
+      <form method="post" action="/tickets/<%= t.id %>/take"><button class="btn primary" type="submit">✋ Üzerime al</button></form>
+      <% } %>
+      <a class="btn" href="/tickets/<%= t.id %>/edit">Düzenle</a>
+      <button class="btn" type="button" onclick="showTimeTracker()">⏱️ Zaman ekle</button>
+      <form method="post" action="/tickets/<%= t.id %>/delete" data-confirm="Bu talep kalıcı olarak silinecek. Devam edilsin mi?">
+        <button class="btn danger" type="submit">Sil</button>
+      </form>
     <% } %>
   </div>
 </div>
 
-<!-- SLA Uyarısı -->
-<div id="slaStatus"></div>
+<%# SLA durumu (sunucuda hesaplanır) %>
+<% if (t.status !== 'Çözüldü' && (isIT || isStaff)) {
+     const now = Date.now();
+     const frLate = !t.first_response_at && t.first_response_due && new Date(t.first_response_due) < now; %>
+  <% if (frLate) { %>
+    <div class="flash error">🚨 İlk yanıt süresi aşıldı (hedef: <%= fmtDate(t.first_response_due) %>)</div>
+  <% } %>
+  <% if (slaStatus && slaStatus.is_breached) { %>
+    <div class="flash error">⚠️ SLA çözüm süresi <%= minutes(slaStatus.breach_in_minutes || 0) %> önce aşıldı (hedef: <%= fmtDate(t.due_date) %>)</div>
+  <% } else if (slaStatus && slaStatus.is_at_risk) { %>
+    <div class="flash warning">⏰ SLA süresi dolmak üzere — hedef: <%= fmtDate(t.due_date) %></div>
+  <% } %>
+<% } %>
+<% if (!isIT && t.status === 'Bilgi Bekleniyor') { %>
+  <div class="flash warning">ℹ️ IT ekibi bu talep için sizden ek bilgi bekliyor. Lütfen aşağıdan yanıt yazın.</div>
+<% } %>
 
 <div class="detail-layout">
-  <!-- Ana İçerik -->
   <div class="detail-main">
-    <!-- Açıklama -->
     <section class="card">
       <h2>Açıklama</h2>
       <p class="desc"><%= t.description %></p>
-    </section>
-
-    <!-- Ekler (Attachments) -->
-    <section class="card" id="attachmentsSection">
-      <h2>Ekler <span id="attachmentCount" class="badge">0</span></h2>
-      <div id="attachmentList" class="attachment-grid"></div>
-      <% if (isIT || t.created_by === user.id) { %>
-      <div class="upload-zone" style="margin-top: 1rem;">
-        <button class="btn ghost" onclick="document.getElementById('addFileInput').click()">
-          <span class="icon">📎</span> Dosya Ekle
-        </button>
-        <input type="file" id="addFileInput" multiple style="display: none;" onchange="uploadFiles(this.files)">
-      </div>
+      <% if (t.custom_fields && Object.keys(t.custom_fields).length) { %>
+      <dl class="custom-fields">
+        <% Object.entries(t.custom_fields).forEach(([k, v]) => { %><dt><%= k.replace(/_/g, ' ') %></dt><dd><%= v %></dd><% }) %>
+      </dl>
       <% } %>
     </section>
 
-    <!-- Sohbet ve Yorumlar -->
+    <!-- Ekler -->
+    <section class="card" id="attachmentsSection">
+      <h2>Ekler <span class="badge"><%= attachments.length %></span></h2>
+      <% if (!attachments.length) { %>
+        <p class="muted">Henüz ek yok.</p>
+      <% } else { %>
+      <div class="attachment-grid">
+        <% attachments.forEach(a => { %>
+          <a class="attachment-item" href="/attachments/<%= a.id %>" target="_blank" rel="noopener">
+            <% if (/^image\/(png|jpe?g|gif|webp)$/.test(a.mime_type || '')) { %>
+              <img class="attachment-thumb" src="/attachments/<%= a.id %>" alt="" loading="lazy">
+            <% } else { %>
+              <span class="attachment-icon"><%= fileIcon(a.mime_type) %></span>
+            <% } %>
+            <span class="attachment-name"><%= a.original_name %></span>
+            <span class="attachment-size"><%= fileSize(a.file_size || 0) %> · <%= a.uploader || '' %></span>
+          </a>
+        <% }) %>
+      </div>
+      <% } %>
+      <form class="upload-zone" method="post" enctype="multipart/form-data" id="addFilesForm" data-ticket="<%= t.id %>">
+        <label class="btn ghost">📎 Dosya ekle
+          <input type="file" id="addFileInput" name="files" multiple hidden accept="image/*,.pdf,.doc,.docx,.xls,.xlsx,.txt,.log,.csv,.zip,.rar">
+        </label>
+        <small class="muted">En fazla 5 dosya, her biri 10 MB</small>
+      </form>
+    </section>
+
+    <!-- Sohbet ve iç notlar -->
     <section class="card chat" id="chat" data-ticket="<%= t.id %>" data-last="<%= comments.length ? comments[comments.length - 1].id : 0 %>">
       <div class="chat-tabs">
-        <button class="tab-btn active" onclick="switchTab('comments')">💬 Yorumlar</button>
-        <% if (isIT) { %>
-        <button class="tab-btn" onclick="switchTab('internal')">🔒 İç Notlar</button>
-        <% } %>
+        <button type="button" class="tab-btn active" data-tab="comments">💬 Mesajlar</button>
+        <% if (isIT) { %><button type="button" class="tab-btn" data-tab="internal">🔒 İç notlar</button><% } %>
       </div>
 
-      <!-- Yorumlar -->
       <div class="tab-content active" id="commentsTab">
         <% if (!isIT && !workStatus().open) { %>
           <p class="after-hours">Şu an mesai dışı (09.00 – 18.00). Mesajınız iletilir, IT ekibi mesai başladığında yanıtlar.</p>
@@ -63,62 +94,60 @@
               <div class="msg sys" data-id="<%= c.id %>"><span><%= c.body %> · <%= c.time %></span></div>
             <% } else { %>
               <div class="msg <%= c.mine ? 'mine' : 'other' %>" data-id="<%= c.id %>">
-                <div class="bub"><b class="who"><%= c.mine ? 'Siz' : c.author %></b><p><%= c.body %></p><time><%= c.time %></time></div>
+                <div class="bub"><b class="who"><%= c.mine ? 'Siz' : c.author %></b><p><%= c.body %></p>
+                  <% c.files.forEach(f => { %><a class="msg-file" href="/attachments/<%= f.id %>" target="_blank" rel="noopener"><%= fileIcon(f.mime) %> <%= f.name %></a><% }) %>
+                  <time><%= c.time %></time></div>
               </div>
             <% } %>
           <% }) %>
         </div>
-        <form method="post" action="/tickets/<%= t.id %>/comments" class="chat-form">
+        <form method="post" action="/tickets/<%= t.id %>/comments" class="chat-form" enctype="multipart/form-data">
           <% if (isIT) { %>
-          <div style="display: flex; gap: 0.5rem; margin-bottom: 0.5rem;">
-            <button type="button" class="btn ghost small" onclick="showCannedResponses()" title="Hazır yanıt kullan">
-              📋 Hazır Yanıt
-            </button>
-            <select id="cannedResponseQuick" onchange="insertCannedResponse(this.value)" style="flex: 1; font-size: 0.85rem;">
-              <option value="">Hızlı seçim...</option>
+          <div class="chat-tools">
+            <select id="cannedResponseQuick" aria-label="Hazır yanıt">
+              <option value="">📋 Hazır yanıt ekle…</option>
             </select>
           </div>
           <% } %>
-          <textarea name="body" id="commentTextarea" rows="1" maxlength="1000" required placeholder="Mesaj yazın (Enter ile gönderin)" aria-label="Mesaj"></textarea>
-          <button class="btn primary" type="submit"><svg class="ic" viewBox="0 0 24 24"><path d="M22 2 11 13M22 2l-7 20-4-9-9-4z"/></svg>Gönder</button>
+          <div class="chat-row">
+            <label class="btn ghost attach-btn" title="Dosya ekle">📎<input type="file" name="files" id="chatFiles" multiple hidden accept="image/*,.pdf,.doc,.docx,.xls,.xlsx,.txt,.log,.csv,.zip,.rar"></label>
+            <textarea name="body" id="commentTextarea" rows="1" maxlength="2000" placeholder="Mesaj yazın (Enter ile gönderin)" aria-label="Mesaj"></textarea>
+            <button class="btn primary" type="submit"><svg class="ic" viewBox="0 0 24 24"><path d="M22 2 11 13M22 2l-7 20-4-9-9-4z"/></svg>Gönder</button>
+          </div>
+          <div id="chatFileList" class="chat-file-list"></div>
         </form>
       </div>
 
-      <!-- İç Notlar (Sadece IT) -->
       <% if (isIT) { %>
-      <div class="tab-content" id="internalTab" style="display: none;">
-        <div class="internal-notes-list" id="internalNotesList"></div>
-        <form class="chat-form" onsubmit="addInternalNote(event)">
-          <textarea name="note" rows="2" maxlength="1000" required placeholder="İç not ekle (sadece IT ekibi görecek)" aria-label="İç not"></textarea>
-          <button class="btn primary" type="submit">🔒 Not Ekle</button>
+      <div class="tab-content" id="internalTab">
+        <p class="muted small-note">🔒 İç notlar yalnızca IT ekibine görünür; talep sahibine yansımaz. Teknik çözüm notları, cihaz/IP bilgileri için kullanın.</p>
+        <form class="chat-form" id="internalForm">
+          <textarea name="note" rows="2" maxlength="2000" required placeholder="İç not ekle (ör. IP: 10.0.5.21, switch port 14)" aria-label="İç not"></textarea>
+          <button class="btn primary" type="submit">🔒 Not ekle</button>
         </form>
+        <div class="internal-notes-list" id="internalNotesList"></div>
       </div>
       <% } %>
     </section>
 
-    <!-- Zaman Takibi -->
     <% if (isIT) { %>
     <section class="card" id="timeTrackingSection">
-      <h2>Zaman Takibi <span id="totalTime" class="badge">0 dk</span></h2>
-      <div id="timeEntriesList"></div>
+      <h2>Zaman takibi <span id="totalTime" class="badge">0 dk</span></h2>
+      <div id="timeEntriesList"><p class="muted">Yükleniyor…</p></div>
     </section>
-    <% } %>
 
-    <!-- Audit Log (Sadece IT) -->
-    <% if (isIT) { %>
-    <section class="card collapsible">
-      <h2 onclick="toggleSection('auditLog')">📋 İşlem Geçmişi <span class="toggle-icon">▼</span></h2>
-      <div id="auditLog" class="audit-log" style="display: none;"></div>
+    <section class="card collapsible" id="auditSection">
+      <h2 data-toggle="auditLog">📋 İşlem geçmişi <span class="toggle-icon">▼</span></h2>
+      <div id="auditLog" class="audit-log" hidden></div>
     </section>
     <% } %>
   </div>
 
-  <!-- Yan Panel (Meta) -->
   <aside class="detail-sidebar">
     <div class="card meta p-<%= slug(t.priority) %>">
       <h2>Durum</h2>
       <% if (isIT) { %>
-      <form method="post" action="/tickets/<%= t.id %>/status" class="seg" role="group" aria-label="Durumu değiştir">
+      <form method="post" action="/tickets/<%= t.id %>/status" class="seg four" role="group" aria-label="Durumu değiştir">
         <% STATUSES.forEach(s => { %>
           <button name="status" value="<%= s %>" type="submit" class="seg-<%= slug(s) %> <%= t.status === s ? 'on' : '' %>" aria-pressed="<%= t.status === s ? 'true' : 'false' %>"><%= s %></button>
         <% }) %>
@@ -132,6 +161,14 @@
         </select>
         <noscript><button class="btn" type="submit">Ata</button></noscript>
       </form>
+
+      <h2>Ekip / departman</h2>
+      <form method="post" action="/tickets/<%= t.id %>/team" class="assign">
+        <select name="team" aria-label="Ekip" data-autosubmit>
+          <% TEAMS.forEach(tm => { %><option <%= t.team === tm ? 'selected' : '' %>><%= tm %></option><% }) %>
+        </select>
+        <noscript><button class="btn" type="submit">Yönlendir</button></noscript>
+      </form>
       <% } else { %>
       <p class="status-read"><span class="tag st-<%= slug(t.status) %>" id="live-status"><i class="dot"></i><span id="live-status-text"><%= t.status %></span></span></p>
       <h2>Sorumlu</h2>
@@ -140,59 +177,83 @@
 
       <dl>
         <dt>Öncelik</dt><dd><span class="tag pr-<%= slug(t.priority) %>"><i class="dot"></i><%= t.priority %></span></dd>
-        <dt>Kategori</dt><dd id="categoryPath"><%= t.category %></dd>
-        <dt>Talep sahibi</dt><dd><%= t.requester %></dd>
+        <dt>Kategori</dt><dd><%= t.category %><%= t.subcategory_name ? ' › ' + t.subcategory_name : '' %></dd>
+        <dt>Ekip</dt><dd><%= t.team || 'IT Destek' %></dd>
+        <dt>Talep sahibi</dt><dd><%= t.requester %><%= t.department ? ' · ' + t.department : '' %></dd>
+        <% if (t.location) { %><dt>Lokasyon</dt><dd><%= t.location %></dd><% } %>
         <dt>Oluşturulma</dt><dd><%= fmtDate(t.created_at) %></dd>
         <dt>Son güncelleme</dt><dd><%= fmtDate(t.updated_at) %></dd>
-        <% if (t.resolved_at) { %>
-        <dt>Çözüm tarihi</dt><dd><%= fmtDate(t.resolved_at) %></dd>
-        <% } %>
+        <% if (t.due_date && (isIT || isStaff)) { %><dt>SLA hedefi</dt><dd><%= fmtDate(t.due_date) %></dd><% } %>
+        <% if (t.resolved_at) { %><dt>Çözüm tarihi</dt><dd><%= fmtDate(t.resolved_at) %></dd><% } %>
       </dl>
     </div>
 
-    <!-- Bağlantılı Varlıklar -->
-    <% if (isIT) { %>
-    <div class="card" id="linkedAssets">
-      <h2>Bağlantılı Varlıklar</h2>
-      <div id="assetsList"></div>
-      <button class="btn ghost small" onclick="linkAsset()" style="margin-top: 0.5rem;">+ Varlık Bağla</button>
+    <% if (isIT || isManager) { %>
+    <div class="card" id="ownerAssets">
+      <h2>Zimmetli cihazlar</h2>
+      <% if (!ownerAssets.length) { %>
+        <p class="muted">Talep sahibine zimmetli cihaz kaydı yok.</p>
+      <% } else { %>
+        <ul class="asset-list">
+        <% ownerAssets.forEach(a => { const exp = a.warranty_expiry && new Date(a.warranty_expiry) < new Date(); %>
+          <li><b><%= a.name %></b>
+            <small><span class="mono"><%= a.asset_tag %></span> · SN: <span class="mono"><%= a.serial_number || '—' %></span></small>
+            <small><%= a.type %><%= a.status !== 'active' ? ' · ' + a.status : '' %><%= exp ? ' · garanti bitti' : '' %></small></li>
+        <% }) %>
+        </ul>
+      <% } %>
     </div>
     <% } %>
 
-    <!-- Benzer Talepler -->
-    <div class="card" id="similarTickets">
-      <h2>Benzer Talepler</h2>
-      <div id="similarList"></div>
+    <% if (isIT) { %>
+    <div class="card" id="linkedAssets">
+      <h2>Talebe bağlı varlıklar</h2>
+      <% if (!linkedAssets.length) { %><p class="muted">Bağlı varlık yok.</p><% } else { %>
+        <ul class="asset-list">
+          <% linkedAssets.forEach(a => { %>
+          <li><b><%= a.name %></b><small class="mono"><%= a.asset_tag %></small>
+            <form method="post" action="/tickets/<%= t.id %>/assets/<%= a.id %>/unlink"><button class="linkbtn" type="submit">Kaldır</button></form></li>
+          <% }) %>
+        </ul>
+      <% } %>
+      <form method="post" action="/tickets/<%= t.id %>/assets" class="link-asset">
+        <select name="asset_id" required aria-label="Varlık seç">
+          <option value="">Varlık seçin…</option>
+          <% ownerAssets.forEach(a => { %><option value="<%= a.id %>">★ <%= a.asset_tag %> · <%= a.name %></option><% }) %>
+          <% allAssets.filter(a => !ownerAssets.some(o => o.id === a.id)).forEach(a => { %><option value="<%= a.id %>"><%= a.asset_tag %> · <%= a.name %></option><% }) %>
+        </select>
+        <button class="btn small" type="submit">Bağla</button>
+      </form>
     </div>
+    <% } %>
 
-    <!-- İlgili KB Makaleleri -->
-    <div class="card" id="relatedKB">
-      <h2>İlgili Makaleler</h2>
-      <div id="kbList"></div>
+    <% if (related.length) { %>
+    <div class="card">
+      <h2>İlgili rehberler</h2>
+      <ul class="kb-related"><% related.forEach(a => { %><li><a href="/kb/<%= encodeURIComponent(a.slug) %>" target="_blank"><%= a.title %></a></li><% }) %></ul>
     </div>
+    <% } %>
+
+    <% if (similar.length) { %>
+    <div class="card">
+      <h2>Benzer talepler</h2>
+      <ul class="kb-related"><% similar.forEach(s => { %><li><a href="/tickets/<%= s.id %>"><%= code(s.id) %> · <%= s.title %></a> <span class="tag st-<%= slug(s.status) %>"><%= s.status %></span></li><% }) %></ul>
+    </div>
+    <% } %>
   </aside>
 </div>
 
-<!-- Zaman Takip Modal -->
-<div id="timeTrackerModal" class="modal">
+<% if (isIT) { %>
+<div id="timeTrackerModal" class="modal" role="dialog" aria-modal="true" aria-labelledby="ttTitle">
   <div class="modal-content">
     <div class="modal-header">
-      <h3>Zaman Ekle</h3>
-      <button class="modal-close" onclick="closeTimeTracker()">×</button>
+      <h3 id="ttTitle">Zaman ekle</h3>
+      <button class="modal-close" type="button" onclick="closeTimeTracker()" aria-label="Kapat">×</button>
     </div>
-    <form id="timeTrackerForm" onsubmit="saveTime(event)">
-      <label class="field">
-        <span>Süre (dakika) <strong>*</strong></span>
-        <input type="number" name="minutes" min="1" max="480" required>
-      </label>
-      <label class="field">
-        <span>Açıklama</span>
-        <textarea name="description" rows="3" placeholder="Ne yapıldı?"></textarea>
-      </label>
-      <label class="checkbox">
-        <input type="checkbox" name="billable">
-        <span>Faturalandırılabilir</span>
-      </label>
+    <form id="timeTrackerForm">
+      <label class="field"><span>Süre (dakika) <strong>*</strong></span><input type="number" name="minutes" min="1" max="1440" required></label>
+      <label class="field"><span>Açıklama</span><textarea name="description" rows="3" placeholder="Ne yapıldı?"></textarea></label>
+      <label class="checkbox"><input type="checkbox" name="billable"> <span>Faturalandırılabilir</span></label>
       <div class="modal-actions">
         <button type="submit" class="btn primary">Kaydet</button>
         <button type="button" class="btn ghost" onclick="closeTimeTracker()">İptal</button>
@@ -200,482 +261,117 @@
     </form>
   </div>
 </div>
-
-<style>
-.detail-layout {
-  display: grid;
-  grid-template-columns: 1fr 320px;
-  gap: 1.5rem;
-  margin-top: 1.5rem;
-}
-@media (max-width: 1024px) {
-  .detail-layout { grid-template-columns: 1fr; }
-  .detail-sidebar { order: -1; }
-}
-
-.detail-main { display: flex; flex-direction: column; gap: 1.5rem; }
-.detail-sidebar { display: flex; flex-direction: column; gap: 1.5rem; }
-
-/* Attachments */
-.attachment-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
-  gap: 1rem;
-  margin-top: 1rem;
-}
-.attachment-item {
-  border: 1px solid #e0e0e0;
-  border-radius: 8px;
-  padding: 1rem;
-  text-align: center;
-  cursor: pointer;
-  transition: all 0.2s;
-}
-.attachment-item:hover { border-color: #0066cc; background: #f5f9ff; }
-.attachment-icon { font-size: 2rem; display: block; margin-bottom: 0.5rem; }
-.attachment-name { font-size: 0.875rem; display: block; word-break: break-word; }
-.attachment-size { font-size: 0.75rem; color: #666; }
-
-/* Chat Tabs */
-.chat-tabs {
-  display: flex;
-  gap: 0.5rem;
-  margin-bottom: 1rem;
-  border-bottom: 2px solid #e0e0e0;
-}
-.tab-btn {
-  background: none;
-  border: none;
-  padding: 0.75rem 1rem;
-  cursor: pointer;
-  border-bottom: 2px solid transparent;
-  margin-bottom: -2px;
-  transition: all 0.2s;
-}
-.tab-btn.active {
-  border-bottom-color: #0066cc;
-  color: #0066cc;
-  font-weight: 600;
-}
-.tab-content { display: none; }
-.tab-content.active { display: block; }
-
-/* Internal Notes */
-.internal-notes-list { max-height: 400px; overflow-y: auto; margin-bottom: 1rem; }
-.internal-note {
-  background: #fff9e6;
-  border-left: 3px solid #ffb300;
-  padding: 0.75rem;
-  margin-bottom: 0.5rem;
-  border-radius: 4px;
-}
-.internal-note .author { font-weight: 600; font-size: 0.875rem; }
-.internal-note .text { margin: 0.5rem 0; }
-.internal-note .time { font-size: 0.75rem; color: #666; }
-
-/* Time Tracking */
-.time-entry {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  padding: 0.75rem;
-  border-bottom: 1px solid #e0e0e0;
-}
-.time-entry:last-child { border-bottom: none; }
-.time-info { flex: 1; }
-.time-minutes { font-weight: 600; color: #0066cc; }
-.time-desc { font-size: 0.875rem; color: #666; }
-.time-meta { font-size: 0.75rem; color: #999; }
-
-/* Audit Log */
-.audit-log { max-height: 400px; overflow-y: auto; }
-.audit-entry {
-  padding: 0.75rem;
-  border-left: 3px solid #e0e0e0;
-  margin-bottom: 0.5rem;
-  font-size: 0.875rem;
-}
-.audit-entry .action { font-weight: 600; }
-.audit-entry .time { color: #666; }
-
-/* Modal */
-.modal {
-  display: none;
-  position: fixed;
-  top: 0;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  background: rgba(0,0,0,0.5);
-  z-index: 1000;
-  align-items: center;
-  justify-content: center;
-}
-.modal.active { display: flex; }
-.modal-content {
-  background: white;
-  border-radius: 8px;
-  padding: 1.5rem;
-  max-width: 500px;
-  width: 90%;
-}
-.modal-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin-bottom: 1rem;
-}
-.modal-close {
-  background: none;
-  border: none;
-  font-size: 1.5rem;
-  cursor: pointer;
-}
-.modal-actions {
-  display: flex;
-  gap: 0.5rem;
-  justify-content: flex-end;
-  margin-top: 1rem;
-}
-
-.collapsible h2 { cursor: pointer; display: flex; justify-content: space-between; align-items: center; }
-.toggle-icon { transition: transform 0.3s; }
-.collapsible.open .toggle-icon { transform: rotate(180deg); }
-
-.badge {
-  background: #e0e0e0;
-  padding: 0.25rem 0.5rem;
-  border-radius: 12px;
-  font-size: 0.75rem;
-  font-weight: 600;
-}
-</style>
+<% } %>
 
 <script>
 const ticketId = <%= t.id %>;
 const isIT = <%= isIT ? 'true' : 'false' %>;
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const fmt = d => new Date(d).toLocaleString('tr-TR', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' });
 
-// Ekler
-async function loadAttachments() {
-  try {
-    const res = await fetch(`/api/tickets/${ticketId}/attachments`);
-    const files = await res.json();
-
-    document.getElementById('attachmentCount').textContent = files.length;
-
-    if (files.length === 0) {
-      document.getElementById('attachmentList').innerHTML = '<p class="muted">Henüz ek yok</p>';
-      return;
-    }
-
-    document.getElementById('attachmentList').innerHTML = files.map(f => `
-      <div class="attachment-item" onclick="window.open('/uploads/ticket-${ticketId}/${f.filename}', '_blank')">
-        <span class="attachment-icon">${getFileIcon(f.mime_type)}</span>
-        <span class="attachment-name">${f.original_name}</span>
-        <span class="attachment-size">${formatFileSize(f.file_size)}</span>
-      </div>
-    `).join('');
-  } catch (err) {
-    console.error('Ekler yüklenemedi:', err);
-  }
-}
-
-function getFileIcon(mime) {
-  if (mime.includes('image')) return '🖼️';
-  if (mime.includes('pdf')) return '📄';
-  if (mime.includes('excel') || mime.includes('spreadsheet')) return '📊';
-  if (mime.includes('word') || mime.includes('document')) return '📝';
-  if (mime.includes('zip')) return '📦';
-  return '📎';
-}
-
-function formatFileSize(bytes) {
-  if (bytes < 1024) return bytes + ' B';
-  if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + ' KB';
-  return (bytes / (1024 * 1024)).toFixed(1) + ' MB';
-}
-
-async function uploadFiles(files) {
-  const formData = new FormData();
-  Array.from(files).forEach(f => formData.append('attachments', f));
-
-  try {
-    const res = await fetch(`/api/tickets/${ticketId}/attachments`, {
-      method: 'POST',
-      body: formData
-    });
-    if (res.ok) {
-      loadAttachments();
-      alert('Dosyalar yüklendi');
-    }
-  } catch (err) {
-    alert('Yükleme hatası');
-  }
-}
-
-// Tab switching
-function switchTab(tab) {
-  document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
-  document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
-
-  if (tab === 'comments') {
-    document.querySelector('[onclick="switchTab(\'comments\')"]').classList.add('active');
-    document.getElementById('commentsTab').classList.add('active');
-  } else {
-    document.querySelector('[onclick="switchTab(\'internal\')"]').classList.add('active');
-    document.getElementById('internalTab').classList.add('active');
-    loadInternalNotes();
-  }
-}
-
-// İç notlar
-async function loadInternalNotes() {
-  if (!isIT) return;
-  try {
-    const res = await fetch(`/api/tickets/${ticketId}/internal-notes`);
-    const notes = await res.json();
-
-    const list = document.getElementById('internalNotesList');
-    if (notes.length === 0) {
-      list.innerHTML = '<p class="muted">Henüz iç not yok</p>';
-      return;
-    }
-
-    list.innerHTML = notes.map(n => `
-      <div class="internal-note">
-        <div class="author">${n.author_name}</div>
-        <div class="text">${n.note}</div>
-        <div class="time">${new Date(n.created_at).toLocaleString('tr-TR')}</div>
-      </div>
-    `).join('');
-  } catch (err) {
-    console.error('İç notlar yüklenemedi:', err);
-  }
-}
-
-async function addInternalNote(e) {
-  e.preventDefault();
-  const form = e.target;
-  const note = form.note.value;
-
-  try {
-    const res = await fetch(`/api/tickets/${ticketId}/internal-notes`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ note })
-    });
-    if (res.ok) {
-      form.reset();
-      loadInternalNotes();
-    }
-  } catch (err) {
-    alert('Kayıt hatası');
-  }
-}
-
-// Zaman takibi
-function showTimeTracker() {
-  document.getElementById('timeTrackerModal').classList.add('active');
-}
-
-function closeTimeTracker() {
-  document.getElementById('timeTrackerModal').classList.remove('active');
-  document.getElementById('timeTrackerForm').reset();
-}
-
-async function saveTime(e) {
-  e.preventDefault();
-  const form = e.target;
-  const data = {
-    minutes: parseInt(form.minutes.value),
-    description: form.description.value,
-    billable: form.billable.checked
-  };
-
-  try {
-    const res = await fetch(`/api/tickets/${ticketId}/time`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(data)
-    });
-    if (res.ok) {
-      closeTimeTracker();
-      loadTimeEntries();
-    }
-  } catch (err) {
-    alert('Kayıt hatası');
-  }
-}
-
-async function loadTimeEntries() {
-  if (!isIT) return;
-  try {
-    const res = await fetch(`/api/tickets/${ticketId}/time`);
-    const entries = await res.json();
-
-    const total = entries.reduce((sum, e) => sum + e.minutes, 0);
-    document.getElementById('totalTime').textContent = `${total} dk`;
-
-    const list = document.getElementById('timeEntriesList');
-    if (entries.length === 0) {
-      list.innerHTML = '<p class="muted">Henüz zaman kaydı yok</p>';
-      return;
-    }
-
-    list.innerHTML = entries.map(e => `
-      <div class="time-entry">
-        <div class="time-info">
-          <div class="time-minutes">${e.minutes} dakika</div>
-          <div class="time-desc">${e.description || '-'}</div>
-          <div class="time-meta">${e.user_name} · ${new Date(e.created_at).toLocaleDateString('tr-TR')}</div>
-        </div>
-        ${e.billable ? '<span class="tag">💰 Faturalandırılabilir</span>' : ''}
-      </div>
-    `).join('');
-  } catch (err) {
-    console.error('Zaman kayıtları yüklenemedi:', err);
-  }
-}
-
-// Audit log
-async function loadAuditLog() {
-  if (!isIT) return;
-  try {
-    const res = await fetch(`/api/tickets/${ticketId}/audit`);
-    const logs = await res.json();
-
-    const container = document.getElementById('auditLog');
-    if (logs.length === 0) {
-      container.innerHTML = '<p class="muted">İşlem geçmişi yok</p>';
-      return;
-    }
-
-    container.innerHTML = logs.map(l => `
-      <div class="audit-entry">
-        <span class="action">${l.action}</span> - ${l.user_name || 'Sistem'}
-        <div class="time">${new Date(l.created_at).toLocaleString('tr-TR')}</div>
-      </div>
-    `).join('');
-  } catch (err) {
-    console.error('Audit log yüklenemedi:', err);
-  }
-}
-
-function toggleSection(id) {
-  const section = document.getElementById(id);
-  const parent = section.parentElement;
-  if (section.style.display === 'none') {
-    section.style.display = 'block';
-    parent.classList.add('open');
-  } else {
-    section.style.display = 'none';
-    parent.classList.remove('open');
-  }
-}
-
-// Benzer talepler
-async function loadSimilarTickets() {
-  try {
-    const res = await fetch(`/api/tickets/${ticketId}/similar`);
-    const tickets = await res.json();
-
-    const list = document.getElementById('similarList');
-    if (tickets.length === 0) {
-      list.innerHTML = '<p class="muted">Benzer talep yok</p>';
-      return;
-    }
-
-    list.innerHTML = tickets.slice(0, 5).map(t => `
-      <div style="margin-bottom: 0.5rem;">
-        <a href="/tickets/${t.id}" style="font-size: 0.875rem;">${t.title}</a>
-      </div>
-    `).join('');
-  } catch (err) {
-    console.error('Benzer talepler yüklenemedi:', err);
-  }
-}
-
-// SLA durumu
-async function loadSLAStatus() {
-  try {
-    const res = await fetch(`/api/tickets/${ticketId}/sla`);
-    const sla = await res.json();
-
-    if (sla && sla.due_date) {
-      const now = new Date();
-      const due = new Date(sla.due_date);
-      const diff = due - now;
-      const hours = Math.floor(diff / (1000 * 60 * 60));
-
-      if (hours < 0) {
-        document.getElementById('slaStatus').innerHTML = `
-          <div class="flash error">⚠️ SLA süresi aşıldı (${Math.abs(hours)} saat önce)</div>
-        `;
-      } else if (hours < 2) {
-        document.getElementById('slaStatus').innerHTML = `
-          <div class="flash warning">⏰ SLA süresi dolmak üzere (${hours} saat kaldı)</div>
-        `;
-      }
-    }
-  } catch (err) {
-    console.error('SLA yüklenemedi:', err);
-  }
-}
-
-// Sayfa yüklendiğinde
-document.addEventListener('DOMContentLoaded', function() {
-  loadAttachments();
-  loadSimilarTickets();
-  loadSLAStatus();
-
-  if (isIT) {
-    loadTimeEntries();
-    loadAuditLog();
-    loadCannedResponsesQuick();
-  }
+// Ek dosya yükleme (sayfa yenilenir)
+document.getElementById('addFileInput').addEventListener('change', async function () {
+  if (!this.files.length) return;
+  const fd = new FormData();
+  Array.from(this.files).forEach(f => fd.append('files', f, f.name));
+  const res = await fetch(`/api/tickets/${ticketId}/attachments`, { method: 'POST', body: fd });
+  const data = await res.json().catch(() => ({}));
+  if (res.ok) location.reload(); else alert(data.error || 'Yükleme hatası');
 });
 
-// Hazır yanıt fonksiyonları
-async function loadCannedResponsesQuick() {
-  try {
-    const res = await fetch('/api/canned-responses');
-    const responses = await res.json();
+// Sekmeler
+document.querySelectorAll('.tab-btn').forEach(b => b.addEventListener('click', () => {
+  document.querySelectorAll('.tab-btn').forEach(x => x.classList.toggle('active', x === b));
+  document.querySelectorAll('.tab-content').forEach(c => c.classList.toggle('active', c.id === b.dataset.tab + 'Tab'));
+  if (b.dataset.tab === 'internal') loadInternalNotes();
+}));
 
+// Bölüm aç/kapa
+document.querySelectorAll('[data-toggle]').forEach(h => h.addEventListener('click', () => {
+  const el = document.getElementById(h.dataset.toggle);
+  el.hidden = !el.hidden;
+  h.parentElement.classList.toggle('open', !el.hidden);
+  if (!el.hidden && h.dataset.toggle === 'auditLog') loadAuditLog();
+}));
+
+if (isIT) {
+  // İç notlar
+  window.loadInternalNotes = async function () {
+    const list = document.getElementById('internalNotesList');
+    try {
+      const notes = await fetch(`/api/tickets/${ticketId}/internal-notes`).then(r => r.json());
+      list.innerHTML = notes.length ? notes.map(n => `
+        <div class="internal-note"><div class="author">${esc(n.author_name)}</div>
+        <div class="text">${esc(n.note)}</div><div class="time">${fmt(n.created_at)}</div></div>`).join('')
+        : '<p class="muted">Henüz iç not yok.</p>';
+    } catch (e) { list.innerHTML = '<p class="muted">İç notlar yüklenemedi.</p>'; }
+  };
+  document.getElementById('internalForm').addEventListener('submit', async e => {
+    e.preventDefault();
+    const f = e.target;
+    const res = await fetch(`/api/tickets/${ticketId}/internal-notes`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ note: f.note.value })
+    });
+    if (res.ok) { f.reset(); loadInternalNotes(); } else alert('Not kaydedilemedi');
+  });
+
+  // Zaman takibi
+  window.showTimeTracker = () => document.getElementById('timeTrackerModal').classList.add('active');
+  window.closeTimeTracker = () => { document.getElementById('timeTrackerModal').classList.remove('active'); document.getElementById('timeTrackerForm').reset(); };
+  document.getElementById('timeTrackerForm').addEventListener('submit', async e => {
+    e.preventDefault();
+    const f = e.target;
+    const res = await fetch(`/api/tickets/${ticketId}/time`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ minutes: parseInt(f.minutes.value, 10), description: f.description.value, billable: f.billable.checked })
+    });
+    if (res.ok) { closeTimeTracker(); loadTimeEntries(); } else alert((await res.json().catch(() => ({}))).error || 'Kayıt hatası');
+  });
+  async function loadTimeEntries() {
+    const list = document.getElementById('timeEntriesList');
+    try {
+      const entries = await fetch(`/api/tickets/${ticketId}/time`).then(r => r.json());
+      document.getElementById('totalTime').textContent = `${entries.reduce((s, e) => s + e.minutes, 0)} dk`;
+      list.innerHTML = entries.length ? entries.map(e => `
+        <div class="time-entry"><div class="time-info">
+          <div class="time-minutes">${e.minutes} dakika</div>
+          <div class="time-desc">${esc(e.description || '—')}</div>
+          <div class="time-meta">${esc(e.user_name)} · ${fmt(e.created_at)}</div></div>
+          ${e.billable ? '<span class="tag">💰 Faturalı</span>' : ''}</div>`).join('')
+        : '<p class="muted">Henüz zaman kaydı yok.</p>';
+    } catch (e) { list.innerHTML = '<p class="muted">Yüklenemedi.</p>'; }
+  }
+  // İşlem geçmişi
+  window.loadAuditLog = async function () {
+    const box = document.getElementById('auditLog');
+    try {
+      const logs = await fetch(`/api/tickets/${ticketId}/audit`).then(r => r.json());
+      box.innerHTML = logs.length ? logs.map(l => `
+        <div class="audit-entry"><span class="action">${esc(l.action)}</span>
+        ${l.old_value || l.new_value ? `<span class="audit-change">${esc(l.old_value || '—')} → ${esc(l.new_value || '—')}</span>` : ''}
+        <div class="time">${esc(l.user_name || 'Sistem')} · ${fmt(l.created_at)}</div></div>`).join('')
+        : '<p class="muted">İşlem geçmişi yok.</p>';
+    } catch (e) { box.innerHTML = '<p class="muted">Yüklenemedi.</p>'; }
+  };
+  // Hazır yanıtlar
+  (async () => {
     const select = document.getElementById('cannedResponseQuick');
-    select.innerHTML = '<option value="">Hızlı seçim...</option>' +
-      responses.slice(0, 10).map(r =>
-        `<option value="${r.id}">${r.title}${r.shortcut ? ' [' + r.shortcut + ']' : ''}</option>`
-      ).join('');
-  } catch (err) {
-    console.error('Hazır yanıtlar yüklenemedi:', err);
-  }
-}
-
-async function insertCannedResponse(id) {
-  if (!id) return;
-
-  try {
-    const res = await fetch(`/api/canned-responses/${id}`);
-    const response = await res.json();
-
-    const textarea = document.getElementById('commentTextarea');
-    const currentValue = textarea.value;
-    textarea.value = currentValue ? currentValue + '\n\n' + response.body : response.body;
-    textarea.focus();
-
-    // Kullanım sayısını artır
-    await fetch(`/api/canned-responses/${id}/use`, { method: 'POST' });
-
-    // Seçimi sıfırla
-    document.getElementById('cannedResponseQuick').value = '';
-  } catch (err) {
-    console.error('Hazır yanıt eklenemedi:', err);
-  }
-}
-
-function showCannedResponses() {
-  // Modal göster (gelecekte eklenebilir)
-  alert('Hızlı seçim dropdown menüsünü kullanabilirsiniz');
+    try {
+      const list = await fetch('/api/canned-responses').then(r => r.json());
+      list.forEach(r => select.appendChild(new Option(r.title + (r.shortcut ? ` [${r.shortcut}]` : ''), r.id)));
+    } catch (e) { /* yok */ }
+    select.addEventListener('change', async () => {
+      if (!select.value) return;
+      const r = await fetch(`/api/canned-responses/${select.value}`).then(x => x.json());
+      const ta = document.getElementById('commentTextarea');
+      ta.value = ta.value ? ta.value + '\n\n' + r.body : r.body;
+      ta.dispatchEvent(new Event('input'));
+      ta.focus();
+      fetch(`/api/canned-responses/${select.value}/use`, { method: 'POST' });
+      select.value = '';
+    });
+  })();
+  loadTimeEntries();
 }
 </script>
 

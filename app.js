@@ -3,43 +3,46 @@ const fs = require('fs');
 const crypto = require('crypto');
 const express = require('express');
 const auth = require('./auth');
+const { acceptFiles, saveFiles } = require('./middleware/upload');
+const sla = require('./lib/sla');
+const slaMonitor = require('./lib/sla-monitor');
+const audit = require('./lib/audit');
+const webhooks = require('./lib/webhooks');
+const kb = require('./lib/knowledge-base');
+const markdown = require('./lib/markdown');
 
-const STATUSES = ['Açık', 'İşlemde', 'Çözüldü'];
-const PRIORITIES = ['Düşük', 'Normal', 'Yüksek', 'Acil'];
-const CATEGORIES = ['Donanım', 'Yazılım', 'Ağ', 'Hesap/Yetki', 'Diğer'];
+const STATUSES = ['Açık', 'İşlemde', 'Bilgi Bekleniyor', 'Çözüldü'];
+const PRIORITIES = ['Düşük', 'Orta', 'Yüksek', 'Acil'];
+const TEAMS = ['IT Destek', 'Mağaza Operasyon', 'İş Geliştirme', 'E-Ticaret'];
+const ROLES = { user: 'Standart Kullanıcı', it: 'Destek Uzmanı', manager: 'Birim Yöneticisi', admin: 'Sistem Yöneticisi' };
 const SESSION_HOURS = 8;
+
+// Rol yardımcıları (RBAC)
+const isAgent = u => Boolean(u && (u.role === 'it' || u.role === 'admin'));      // talepleri yönetir
+const isStaff = u => Boolean(u && ['it', 'admin', 'manager'].includes(u.role));  // panoyu görür
+const isAdmin = u => Boolean(u && u.role === 'admin');
 
 const MESSAGES = {
   created: 'Talep oluşturuldu.',
   updated: 'Talep güncellendi.',
   status: 'Durum güncellendi.',
   assigned: 'Sorumlu güncellendi.',
-  commented: 'Not eklendi.',
-  deleted: 'Talep silindi.'
+  taken: 'Talep üzerinize alındı.',
+  team: 'Talep başka bir ekibe yönlendirildi.',
+  commented: 'Mesaj gönderildi.',
+  deleted: 'Talep silindi.',
+  bulk: 'Seçili talepler güncellendi.',
+  saved: 'Arama kaydedildi.',
+  kbsaved: 'Makale kaydedildi.',
+  kbdeleted: 'Makale silindi.',
+  voted: 'Geri bildiriminiz için teşekkürler.',
+  linked: 'Varlık talebe bağlandı.'
 };
 
 function clean(v, max) {
   return String(v == null ? '' : v).trim().slice(0, max);
 }
-
-// IT dışındaki kullanıcılar için talep sahibi, giriş yapan hesabın adıdır
-function validate(body, user) {
-  const isIT = user.role === 'it';
-  const data = {
-    title: clean(body.title, 120),
-    category: clean(body.category, 30),
-    priority: clean(body.priority, 10),
-    description: clean(body.description, 2000),
-    requester: isIT ? clean(body.requester, 80) : user.full_name
-  };
-  const errors = {};
-  if (data.title.length < 5) errors.title = 'Konu en az 5 karakter olmalı.';
-  if (!CATEGORIES.includes(data.category)) errors.category = 'Bir kategori seçin.';
-  if (!PRIORITIES.includes(data.priority)) errors.priority = 'Bir öncelik seçin.';
-  if (data.requester.length < 2) errors.requester = 'Talep sahibinin adını yazın.';
-  if (data.description.length < 10) errors.description = 'Açıklama en az 10 karakter olmalı.';
-  return { data, errors };
-}
+const asArray = v => (v == null || v === '' ? [] : Array.isArray(v) ? v : [v]);
 
 // Çalışma saatleri: hafta içi 09.00 – 18.00 (Türkiye saati)
 const WORK_START = 9 * 60, WORK_END = 18 * 60;
@@ -59,10 +62,14 @@ function workStatus(now = new Date()) {
 function buildDemo() {
   const out = [];
   const itPw = process.env.IT_PASSWORD, userPw = process.env.USER_PASSWORD;
-  if (itPw) out.push({ username: 'it', label: 'IT Destek', role: 'it', password: itPw });
+  if (itPw) {
+    out.push({ username: 'admin', label: 'Sistem Yöneticisi', role: 'admin', password: itPw });
+    out.push({ username: 'it', label: 'IT Destek', role: 'it', password: itPw });
+  }
   if (userPw) {
-    [['depo', 'Depo Birimi'], ['muhasebe', 'Muhasebe Birimi'], ['ik', 'İK Birimi']]
-      .forEach(([u, l]) => out.push({ username: u, label: l, role: 'user', password: userPw }));
+    [['yonetici', 'Birim Yöneticisi', 'manager'], ['magaza', 'Kanyon Mağaza', 'user'], ['depo', 'Depo Birimi', 'user'],
+      ['muhasebe', 'Muhasebe Birimi', 'user'], ['ik', 'İK Birimi', 'user']]
+      .forEach(([u, l, r]) => out.push({ username: u, label: l, role: r, password: userPw }));
   }
   return out;
 }
@@ -74,8 +81,8 @@ function createApp(pool, opts = {}) {
   app.set('views', path.join(__dirname, 'views'));
   app.set('trust proxy', 1);
   app.disable('x-powered-by');
-  app.use(express.urlencoded({ extended: false }));
-  app.use(express.json());
+  app.use(express.urlencoded({ extended: true, limit: '1mb' }));
+  app.use(express.json({ limit: '1mb' }));
   app.use(express.static(path.join(__dirname, 'public')));
   app.use((req, res, next) => {
     res.setHeader('X-Content-Type-Options', 'nosniff');
@@ -88,18 +95,27 @@ function createApp(pool, opts = {}) {
   app.locals.workStatus = workStatus;
   app.locals.STATUSES = STATUSES;
   app.locals.PRIORITIES = PRIORITIES;
-  app.locals.CATEGORIES = CATEGORIES;
-  app.locals.fmtDate = d => new Date(d).toLocaleString('tr-TR', {
+  app.locals.TEAMS = TEAMS;
+  app.locals.ROLES = ROLES;
+  app.locals.fmtDate = d => d ? new Date(d).toLocaleString('tr-TR', {
     day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Istanbul'
-  });
+  }) : '—';
   const logo = ['logo.svg', 'logo.png', 'logo.webp', 'logo.jpg', 'logo.jpeg']
     .find(f => fs.existsSync(path.join(__dirname, 'public', f)));
   app.locals.logoFile = logo || null;
   app.locals.initials = n => String(n || '').split(/\s+/).filter(Boolean).slice(0, 2)
     .map(w => w[0]).join('').toLocaleUpperCase('tr-TR');
   app.locals.code = id => 'TM-' + String(id).padStart(4, '0');
-  app.locals.slug = s => ({ 'Açık': 'acik', 'İşlemde': 'islemde', 'Çözüldü': 'cozuldu',
-    'Düşük': 'dusuk', 'Normal': 'normal', 'Yüksek': 'yuksek', 'Acil': 'acil' }[s] || 'x');
+  app.locals.slug = s => ({ 'Açık': 'acik', 'İşlemde': 'islemde', 'Bilgi Bekleniyor': 'bekleniyor', 'Çözüldü': 'cozuldu',
+    'Düşük': 'dusuk', 'Orta': 'normal', 'Normal': 'normal', 'Yüksek': 'yuksek', 'Acil': 'acil' }[s] || 'x');
+  app.locals.fileSize = b => b < 1024 ? b + ' B' : b < 1048576 ? (b / 1024).toFixed(1) + ' KB' : (b / 1048576).toFixed(1) + ' MB';
+  app.locals.fileIcon = m => !m ? '📎' : m.includes('image') ? '🖼️' : m.includes('pdf') ? '📄'
+    : (m.includes('sheet') || m.includes('excel') || m.includes('csv')) ? '📊' : (m.includes('word') || m.includes('document')) ? '📝'
+    : (m.includes('zip') || m.includes('rar')) ? '📦' : '📎';
+  app.locals.minutes = m => {
+    m = Math.round(Math.abs(m));
+    return m < 60 ? `${m} dk` : m < 1440 ? `${Math.floor(m / 60)} sa ${m % 60} dk` : `${Math.floor(m / 1440)} gün ${Math.floor((m % 1440) / 60)} sa`;
+  };
 
   const wrap = fn => (req, res, next) => fn(req, res, next).catch(next);
 
@@ -108,8 +124,10 @@ function createApp(pool, opts = {}) {
     req.user = null;
     const payload = auth.unsign(auth.parseCookies(req.headers.cookie).sid, secret);
     if (payload) {
-      const r = await pool.query('SELECT id, username, full_name, role FROM users WHERE id = $1', [payload.uid]);
-      req.user = r.rows[0] || null;
+      const r = await pool.query(
+        'SELECT id, username, full_name, role, department, location, COALESCE(is_active, TRUE) AS is_active FROM users WHERE id = $1',
+        [payload.uid]);
+      req.user = r.rows[0] && r.rows[0].is_active ? r.rows[0] : null;
     }
     res.locals.unread = 0;
     if (req.user) {
@@ -117,7 +135,10 @@ function createApp(pool, opts = {}) {
       res.locals.unread = Number(c.rows[0].n);
     }
     res.locals.user = req.user;
-    res.locals.isIT = Boolean(req.user && req.user.role === 'it');
+    res.locals.isIT = isAgent(req.user);
+    res.locals.isStaff = isStaff(req.user);
+    res.locals.isAdmin = isAdmin(req.user);
+    res.locals.isManager = Boolean(req.user && req.user.role === 'manager');
     next();
   }));
 
@@ -142,12 +163,13 @@ function createApp(pool, opts = {}) {
     const username = clean(req.body.username, 40).toLowerCase();
     const r = await pool.query('SELECT * FROM users WHERE username = $1', [username]);
     const u = r.rows[0];
-    if (!u || !auth.verifyPassword(req.body.password, u.password_hash)) {
+    if (!u || u.is_active === false || !auth.verifyPassword(req.body.password, u.password_hash)) {
       const a = attempts.get(req.ip) || { n: 0, first: Date.now() };
       a.n += 1; attempts.set(req.ip, a);
       return res.status(401).render('login', { error: 'Kullanıcı adı veya parola hatalı.', username });
     }
     attempts.delete(req.ip);
+    pool.query('UPDATE users SET last_login = NOW() WHERE id = $1', [u.id]).catch(() => {});
     const token = auth.sign({ uid: u.id, exp: Date.now() + SESSION_HOURS * 3600 * 1000 }, secret);
     res.cookie('sid', token, { httpOnly: true, sameSite: 'lax', secure: req.secure, maxAge: SESSION_HOURS * 3600 * 1000, path: '/' });
     res.redirect('/');
@@ -168,28 +190,59 @@ function createApp(pool, opts = {}) {
     return res.status(401).send('Giriş gerekli');
   });
 
-  const requireIT = (req, res, next) =>
-    req.user.role === 'it' ? next() : res.status(403).render('403');
+  // Uygulama kullanıldıkça SLA kontrolü de tetiklenir (Render uykudan uyandığında da çalışsın)
+  app.use((req, res, next) => { if (!opts.disableSlaMonitor) slaMonitor.maybeCheck(pool); next(); });
 
-  const agentsList = async () => (await pool.query('SELECT id, name FROM agents ORDER BY name')).rows;
+  const deny = (req, res) => (req.path.startsWith('/api/') || req.xhr)
+    ? res.status(403).json({ error: 'Yetki yok' }) : res.status(403).render('403');
+  const requireIT = (req, res, next) => isAgent(req.user) ? next() : deny(req, res);
+  const requireStaff = (req, res, next) => isStaff(req.user) ? next() : deny(req, res);
+  const requireAdmin = (req, res, next) => isAdmin(req.user) ? next() : deny(req, res);
 
-  // IT her talebi, diğer kullanıcılar yalnızca kendi açtıklarını görür
+  const agentsList = async () => (await pool.query(
+    'SELECT id, name, user_id FROM agents WHERE COALESCE(is_active, TRUE) ORDER BY name')).rows;
+  const categoryTree = async () => {
+    const r = await pool.query('SELECT id, name, parent_id, icon FROM categories WHERE COALESCE(is_active, TRUE) ORDER BY sort_order, name');
+    const mains = r.rows.filter(c => !c.parent_id);
+    return mains.map(m => ({ ...m, subcategories: r.rows.filter(c => c.parent_id === m.id) }));
+  };
+
+  // Görünürlük kapsamı: uzman her talebi, birim yöneticisi kendi departmanını, kullanıcı kendi taleplerini görür
+  function scope(user, params, alias = 't') {
+    if (isAgent(user)) return null;
+    params.push(user.id);
+    const me = '$' + params.length;
+    if (user.role === 'manager' && user.department) {
+      params.push(user.department);
+      return `(${alias}.created_by = ${me} OR ${alias}.department = $${params.length})`;
+    }
+    return `${alias}.created_by = ${me}`;
+  }
+
   const getTicket = async (id, user) => {
-    if (!/^\d+$/.test(id)) return null;
-    const own = user.role === 'it' ? '' : ' AND t.created_by = $2';
-    const params = user.role === 'it' ? [id] : [id, user.id];
+    if (!/^\d+$/.test(String(id))) return null;
+    const params = [id];
+    const s = scope(user, params);
     const r = await pool.query(
-      `SELECT t.*, a.name AS assignee_name FROM tickets t
-       LEFT JOIN agents a ON a.id = t.assignee_id WHERE t.id = $1${own}`, params);
+      `SELECT t.*, a.name AS assignee_name, a.user_id AS assignee_user_id,
+              sc.name AS subcategory_name, u.username AS creator_username
+       FROM tickets t
+       LEFT JOIN agents a ON a.id = t.assignee_id
+       LEFT JOIN categories sc ON sc.id = t.subcategory_id
+       LEFT JOIN users u ON u.id = t.created_by
+       WHERE t.id = $1${s ? ' AND ' + s : ''}`, params);
     return r.rows[0] || null;
   };
+  app.locals.canSee = getTicket;
+
   const note = (ticketId, body, actor) =>
     pool.query(`INSERT INTO comments (ticket_id, author, body) VALUES ($1,'Sistem',$2)`,
       [ticketId, `${body} · ${actor.full_name}`]);
   const fmtShort = d => new Date(d).toLocaleString('tr-TR', {
     day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Istanbul'
   });
-  const itUserIds = async () => (await pool.query(`SELECT id FROM users WHERE role = 'it'`)).rows.map(r => r.id);
+  const itUserIds = async () => (await pool.query(
+    `SELECT id FROM users WHERE role IN ('it','admin') AND COALESCE(is_active, TRUE)`)).rows.map(r => r.id);
   const notify = async (ids, ticketId, text, exceptId) => {
     for (const id of new Set(ids)) {
       if (id && id !== exceptId) {
@@ -197,104 +250,247 @@ function createApp(pool, opts = {}) {
       }
     }
   };
-  const shapeMsg = (c, user) => ({
+  // Talebi ilgilendiren uzmanlar: sorumlu atanmışsa o, değilse tüm IT
+  const agentAudience = async t => (t.assignee_user_id ? [t.assignee_user_id] : await itUserIds());
+  // Teams / Slack / webhook bildirimleri arka planda gönderilir; hata akışı durdurmaz
+  const fire = (t, event) => {
+    webhooks.triggerIntegrations(pool, t, event).catch(err => console.warn('Webhook hatası:', err.message));
+  };
+  // İşlem geçmişi (audit log)
+  const log = (req, ticketId, action, oldV, newV) =>
+    audit.createAuditLog(pool, {
+      ticket_id: ticketId, user_id: req.user.id, action, entity_type: 'ticket', entity_id: ticketId,
+      old_value: oldV == null ? null : String(oldV).slice(0, 500), new_value: newV == null ? null : String(newV).slice(0, 500)
+    }, req).catch(err => console.warn('Audit hatası:', err.message));
+
+  const attachmentsFor = async commentIds => {
+    if (!commentIds.length) return {};
+    const r = await pool.query(
+      'SELECT id, comment_id, original_name, mime_type, file_size FROM attachments WHERE comment_id = ANY($1::int[]) ORDER BY id', [commentIds]);
+    const map = {};
+    r.rows.forEach(a => { (map[a.comment_id] = map[a.comment_id] || []).push({ id: a.id, name: a.original_name, mime: a.mime_type, size: a.file_size }); });
+    return map;
+  };
+  const shapeMsg = (c, user, files) => ({
     id: c.id, author: c.author, system: c.author === 'Sistem',
     mine: c.user_id ? c.user_id === user.id : c.author === user.full_name,
-    body: c.body, time: fmtShort(c.created_at)
+    body: c.body, time: fmtShort(c.created_at), files: files || []
   });
-  // Sohbet mesajı ekle + karşı tarafa bildirim gönder
-  const addMessage = async (t, user, body) => {
+  const publicComments = async (ticketId, after = 0) => {
     const r = await pool.query(
-      'INSERT INTO comments (ticket_id, user_id, author, body) VALUES ($1,$2,$3,$4) RETURNING *',
-      [t.id, user.id, user.full_name, body]);
-    await touch(t.id);
-    const text = `${user.full_name}: yeni mesaj · ${app.locals.code(t.id)}`;
-    await notify(user.role === 'it' ? [t.created_by] : await itUserIds(), t.id, text, user.id);
-    return r.rows[0];
+      'SELECT * FROM comments WHERE ticket_id = $1 AND id > $2 AND COALESCE(is_internal, FALSE) = FALSE ORDER BY id ASC', [ticketId, after]);
+    return r.rows;
   };
   const touch = id => pool.query('UPDATE tickets SET updated_at = NOW() WHERE id = $1', [id]);
 
+  // Sohbet mesajı ekle + karşı tarafa bildirim gönder (+ ek dosyalar, SLA ilk yanıt, otomatik durum)
+  const addMessage = async (req, t, body, files) => {
+    const user = req.user;
+    const r = await pool.query(
+      'INSERT INTO comments (ticket_id, user_id, author, body) VALUES ($1,$2,$3,$4) RETURNING *',
+      [t.id, user.id, user.full_name, body]);
+    const saved = await saveFiles(pool, files, { ticketId: t.id, commentId: r.rows[0].id, userId: user.id });
+    await touch(t.id);
+    const code = app.locals.code(t.id);
+    if (isAgent(user)) {
+      await sla.recordFirstResponse(pool, t.id);
+      await notify([t.created_by], t.id, `${user.full_name}: yeni mesaj · ${code}`, user.id);
+    } else {
+      await notify(await agentAudience(t), t.id, `${user.full_name}: yeni mesaj · ${code}`, user.id);
+      // Kullanıcı istenen bilgiyi verdi → talep tekrar işleme alınır
+      if (t.status === 'Bilgi Bekleniyor') {
+        await pool.query(`UPDATE tickets SET status = 'İşlemde' WHERE id = $1`, [t.id]);
+        await note(t.id, 'Durum: Bilgi Bekleniyor → İşlemde (kullanıcı yanıt verdi)', user);
+        log(req, t.id, 'Durum değişti', 'Bilgi Bekleniyor', 'İşlemde');
+      }
+    }
+    if (saved.length) log(req, t.id, 'Dosya eklendi', null, saved.map(f => f.original_name).join(', '));
+    fire({ ...t, description: body }, 'comment_added');
+    return shapeMsg(r.rows[0], user, saved.map(a => ({ id: a.id, name: a.original_name, mime: a.mime_type, size: a.file_size })));
+  };
+
+  // ---- Talep formu doğrulama ----
+  function validate(body, user, cats) {
+    const agent = isAgent(user);
+    const data = {
+      title: clean(body.title, 120),
+      priority: clean(body.priority, 10),
+      description: clean(body.description, 4000),
+      requester: agent ? clean(body.requester, 80) : user.full_name,
+      location: clean(body.location || body.location_id, 100) || (agent ? '' : (user.location || '')),
+      category_id: /^\d+$/.test(String(body.category_id || '')) ? Number(body.category_id) : null,
+      subcategory_id: /^\d+$/.test(String(body.subcategory_id || '')) ? Number(body.subcategory_id) : null,
+      custom_fields: {}
+    };
+    const errors = {};
+    const main = cats.find(c => c.id === data.category_id);
+    if (!main) errors.category = 'Bir kategori seçin.';
+    data.category = main ? main.name : '';
+    if (main && data.subcategory_id && !main.subcategories.some(s => s.id === data.subcategory_id)) {
+      errors.category = 'Alt kategori bu ana kategoriye ait değil.';
+    }
+    if (main && !data.subcategory_id && main.subcategories.length) errors.subcategory = 'Bir alt kategori seçin.';
+    Object.keys(body).filter(k => k.startsWith('custom_')).slice(0, 20).forEach(k => {
+      const v = clean(body[k], 300);
+      if (v) data.custom_fields[k.slice(7, 57)] = v;
+    });
+    if (data.title.length < 5) errors.title = 'Konu en az 5 karakter olmalı.';
+    if (!PRIORITIES.includes(data.priority)) errors.priority = 'Bir öncelik seçin.';
+    if (data.requester.length < 2) errors.requester = 'Talep sahibinin adını yazın.';
+    if (data.description.length < 10) errors.description = 'Açıklama en az 10 karakter olmalı.';
+    return { data, errors };
+  }
+  const wantsJson = req => req.get('X-Requested-With') === 'fetch' || (req.get('Accept') || '').includes('application/json');
+
   // ---- Liste + filtre + özet ----
   app.get('/', wrap(async (req, res) => {
-    const isIT = req.user.role === 'it';
+    const agent = isAgent(req.user);
+    const cats = await categoryTree();
     const f = {
       status: STATUSES.includes(req.query.status) ? req.query.status : '',
       priority: PRIORITIES.includes(req.query.priority) ? req.query.priority : '',
-      category: CATEGORIES.includes(req.query.category) ? req.query.category : '',
-      assignee: isIT && /^(\d+|none)$/.test(req.query.assignee || '') ? req.query.assignee : '',
+      category: cats.some(c => c.name === req.query.category) ? req.query.category : '',
+      assignee: agent && /^(\d+|none)$/.test(req.query.assignee || '') ? req.query.assignee : '',
       q: clean(req.query.q, 80),
       sort: req.query.sort === 'priority' ? 'priority' : 'newest'
     };
     const where = [], params = [];
     const add = (sql, v) => { params.push(v); where.push(sql.replace('?', '$' + params.length)); };
-    if (!isIT) add('t.created_by = ?', req.user.id);
+    const s = scope(req.user, params);
+    if (s) where.push(s);
     if (f.status) add('t.status = ?', f.status);
     if (f.priority) add('t.priority = ?', f.priority);
     if (f.category) add('t.category = ?', f.category);
     if (f.assignee === 'none') where.push('t.assignee_id IS NULL');
     else if (f.assignee) add('t.assignee_id = ?', Number(f.assignee));
     if (f.q) {
+      const num = f.q.match(/^(?:tm-?)?0*(\d+)$/i);
       params.push('%' + f.q + '%');
       const p = '$' + params.length;
-      where.push(`(t.title ILIKE ${p} OR t.description ILIKE ${p} OR t.requester ILIKE ${p})`);
+      where.push(`(t.title ILIKE ${p} OR t.description ILIKE ${p} OR t.requester ILIKE ${p}${num ? ' OR t.id = ' + Number(num[1]) : ''})`);
     }
     const order = f.sort === 'priority'
-      ? `CASE t.priority WHEN 'Acil' THEN 1 WHEN 'Yüksek' THEN 2 WHEN 'Normal' THEN 3 ELSE 4 END, t.created_at DESC`
+      ? `CASE t.priority WHEN 'Acil' THEN 1 WHEN 'Yüksek' THEN 2 WHEN 'Orta' THEN 3 ELSE 4 END, t.created_at DESC`
       : 't.created_at DESC, t.id DESC';
     const list = await pool.query(
       `SELECT t.*, a.name AS assignee_name FROM tickets t
        LEFT JOIN agents a ON a.id = t.assignee_id
-       ${where.length ? 'WHERE ' + where.join(' AND ') : ''} ORDER BY ${order}`, params);
+       ${where.length ? 'WHERE ' + where.join(' AND ') : ''} ORDER BY ${order} LIMIT 500`, params);
 
-    const scope = isIT ? '' : ' WHERE created_by = $1';
-    const sp = isIT ? [] : [req.user.id];
-    const st = await pool.query(`SELECT status, COUNT(*) AS n FROM tickets${scope} GROUP BY status`, sp);
-    const stats = { 'Açık': 0, 'İşlemde': 0, 'Çözüldü': 0 };
+    const sp = [];
+    const ss = scope(req.user, sp);
+    const st = await pool.query(`SELECT status, COUNT(*) AS n FROM tickets t${ss ? ' WHERE ' + ss : ''} GROUP BY status`, sp);
+    const stats = {};
+    STATUSES.forEach(x => { stats[x] = 0; });
     st.rows.forEach(r => { stats[r.status] = Number(r.n); });
     const urgent = await pool.query(
-      `SELECT COUNT(*) AS n FROM tickets WHERE priority = 'Acil' AND status <> 'Çözüldü'${isIT ? '' : ' AND created_by = $1'}`, sp);
+      `SELECT COUNT(*) AS n FROM tickets t WHERE priority = 'Acil' AND status <> 'Çözüldü'${ss ? ' AND ' + ss : ''}`, sp);
     let unassigned = 0;
-    if (isIT) {
+    if (agent) {
       const un = await pool.query(`SELECT COUNT(*) AS n FROM tickets WHERE assignee_id IS NULL AND status <> 'Çözüldü'`);
       unassigned = Number(un.rows[0].n);
     }
     res.render('index', {
       tickets: list.rows, stats, urgent: Number(urgent.rows[0].n), unassigned, f,
-      agents: isIT ? await agentsList() : [], msg: MESSAGES[req.query.ok] || null,
+      CATEGORIES: cats.map(c => c.name),
+      agents: agent ? await agentsList() : [], msg: MESSAGES[req.query.ok] || null,
       filtered: Boolean(f.status || f.priority || f.category || f.assignee || f.q)
     });
   }));
 
   // ---- Oluştur (tüm giriş yapmış kullanıcılar) ----
   app.get('/tickets/new', (req, res) => {
-    res.render('form', { mode: 'new', t: { priority: 'Normal' }, errors: {} });
+    res.render('form', { mode: 'new', t: { priority: 'Orta', location: req.user.location || '' }, errors: {} });
   });
 
-  app.post('/tickets', wrap(async (req, res) => {
-    const { data, errors } = validate(req.body, req.user);
+  app.post('/tickets', acceptFiles(), wrap(async (req, res) => {
+    const cats = await categoryTree();
+    const { data, errors } = validate(req.body, req.user, cats);
+    if (req.uploadError) errors.attachments = req.uploadError;
     if (Object.keys(errors).length) {
+      if (wantsJson(req)) return res.status(400).json({ errors });
       return res.status(400).render('form', { mode: 'new', t: data, errors });
     }
     const r = await pool.query(
-      `INSERT INTO tickets (title, category, priority, description, requester, created_by)
-       VALUES ($1,$2,$3,$4,$5,$6) RETURNING id`,
-      [data.title, data.category, data.priority, data.description, data.requester, req.user.id]);
-    await notify(await itUserIds(), r.rows[0].id,
-      `Yeni talep: ${app.locals.code(r.rows[0].id)} · ${data.title}`, req.user.id);
-    res.redirect('/tickets/' + r.rows[0].id + '?ok=created');
+      `INSERT INTO tickets (title, category, category_id, subcategory_id, priority, description, requester,
+         created_by, department, location, custom_fields)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) RETURNING *`,
+      [data.title, data.category, data.category_id, data.subcategory_id, data.priority, data.description, data.requester,
+        req.user.id, req.user.department || null, data.location || null,
+        Object.keys(data.custom_fields).length ? JSON.stringify(data.custom_fields) : null]);
+    const t = r.rows[0];
+    const files = await saveFiles(pool, req.files, { ticketId: t.id, userId: req.user.id });
+    await sla.setSLATargets(pool, t.id);
+    log(req, t.id, 'Talep oluşturuldu', null, `${data.priority} · ${data.category}`);
+    if (files.length) log(req, t.id, 'Dosya eklendi', null, files.map(f => f.original_name).join(', '));
+    await notify(await itUserIds(), t.id, `${data.priority === 'Acil' ? '🚨 ' : ''}Yeni talep: ${app.locals.code(t.id)} · ${data.title}`, req.user.id);
+    fire(t, 'ticket_created');
+    const to = '/tickets/' + t.id + '?ok=created';
+    if (wantsJson(req)) return res.json({ ok: true, id: t.id, redirect: to });
+    res.redirect(to);
   }));
 
   // ---- Detay ----
   app.get('/tickets/:id', wrap(async (req, res, next) => {
     const t = await getTicket(req.params.id, req.user);
     if (!t) return next();
-    const comments = await pool.query('SELECT * FROM comments WHERE ticket_id = $1 ORDER BY id ASC', [t.id]);
+    const agent = isAgent(req.user);
+    const rows = await publicComments(t.id);
+    const files = await attachmentsFor(rows.map(c => c.id));
+    const attachments = (await pool.query(
+      `SELECT a.id, a.original_name, a.mime_type, a.file_size, a.created_at, a.comment_id, u.full_name AS uploader
+       FROM attachments a LEFT JOIN users u ON u.id = a.uploaded_by
+       LEFT JOIN comments c ON c.id = a.comment_id
+       WHERE a.ticket_id = $1 AND COALESCE(c.is_internal, FALSE) = FALSE ORDER BY a.id`, [t.id])).rows;
+    // Talep sahibinin zimmetli cihazları + talebe bağlı varlıklar (yalnızca IT görür)
+    let ownerAssets = [], linkedAssets = [];
+    if (agent || req.user.role === 'manager') {
+      if (t.created_by) {
+        ownerAssets = (await pool.query(
+          `SELECT id, asset_tag, name, type, brand, model, serial_number, status, warranty_expiry
+           FROM assets WHERE assigned_to = $1 ORDER BY type, name`, [t.created_by])).rows;
+      }
+      linkedAssets = (await pool.query(
+        `SELECT a.id, a.asset_tag, a.name, a.type, a.serial_number FROM asset_tickets at
+         JOIN assets a ON a.id = at.asset_id WHERE at.ticket_id = $1 ORDER BY at.id`, [t.id])).rows;
+    }
+    const slaStatus = await sla.checkSLAStatus(pool, t.id);
+    const similar = (await pool.query(
+      `SELECT id, title, status FROM tickets t WHERE id <> $1 AND category = $2 AND
+         (title ILIKE ANY($3::text[]) OR description ILIKE ANY($3::text[]))${agent ? '' : ' AND created_by = $4'}
+       ORDER BY created_at DESC LIMIT 5`,
+      agent ? [t.id, t.category, keywords(t.title)] : [t.id, t.category, keywords(t.title), req.user.id])).rows;
+    const related = await suggestArticles(`${t.title} ${t.subcategory_name || ''}`, 3);
     res.render('detail', {
-      t, comments: comments.rows.map(c => shapeMsg(c, req.user)),
-      agents: req.user.role === 'it' ? await agentsList() : [],
+      t, comments: rows.map(c => shapeMsg(c, req.user, files[c.id])), attachments,
+      agents: agent ? await agentsList() : [], ownerAssets, linkedAssets, slaStatus, similar, related,
+      allAssets: agent ? (await pool.query(`SELECT id, asset_tag, name FROM assets ORDER BY asset_tag`)).rows : [],
       msg: MESSAGES[req.query.ok] || null
     });
   }));
+
+  // Başlıktan anahtar kelime üret (benzer talep ve KB önerisi için)
+  function keywords(text) {
+    const stop = ['için', 'ile', 'olan', 'olarak', 'gibi', 'çok', 'daha', 'şu', 'bu', 've', 'veya', 'ama', 'yok', 'var', 'değil',
+      'çalışmıyor', 'çalışmıyo', 'calismiyor', 'sorun', 'sorunu', 'problem', 'olmuyor', 'gitmiyor', 'yapamıyorum', 'lütfen', 'acil', 'hata', 'hatası', 'veriyor'];
+    const words = String(text || '').toLocaleLowerCase('tr-TR').split(/[^a-zçğıöşü0-9]+/i)
+      .filter(w => w.length >= 3 && !stop.includes(w));
+    // Türkçe ekleri tolere etmek için kelime kökünün ilk 5 harfiyle ara (yazıcı / yazıcıda / yazıcım)
+    return [...new Set(words.map(w => '%' + w.slice(0, Math.max(3, Math.min(5, w.length))) + '%'))].slice(0, 6);
+  }
+  async function suggestArticles(text, limit = 3) {
+    const kw = keywords(text);
+    if (!kw.length) return [];
+    const r = await pool.query(
+      `SELECT id, title, slug, excerpt,
+              (SELECT COUNT(*) FROM unnest($1::text[]) k WHERE kb.title ILIKE k) * 3
+            + (SELECT COUNT(*) FROM unnest($1::text[]) k WHERE COALESCE(kb.excerpt,'') ILIKE k OR array_to_string(kb.tags, ' ') ILIKE k) AS score
+       FROM kb_articles kb WHERE is_published = TRUE
+         AND (title ILIKE ANY($1::text[]) OR COALESCE(excerpt,'') ILIKE ANY($1::text[]) OR array_to_string(tags, ' ') ILIKE ANY($1::text[]))
+       ORDER BY score DESC, view_count DESC LIMIT $2`, [kw, limit]);
+    return r.rows;
+  }
+  app.locals.suggestArticles = suggestArticles;
 
   // ---- Düzenle (yalnızca IT) ----
   app.get('/tickets/:id/edit', requireIT, wrap(async (req, res, next) => {
@@ -303,82 +499,199 @@ function createApp(pool, opts = {}) {
     res.render('form', { mode: 'edit', t, errors: {} });
   }));
 
-  app.post('/tickets/:id', requireIT, wrap(async (req, res, next) => {
+  app.post('/tickets/:id', requireIT, acceptFiles(), wrap(async (req, res, next) => {
     const old = await getTicket(req.params.id, req.user);
     if (!old) return next();
-    const { data, errors } = validate(req.body, req.user);
+    const cats = await categoryTree();
+    const { data, errors } = validate(req.body, req.user, cats);
+    if (req.uploadError) errors.attachments = req.uploadError;
     if (Object.keys(errors).length) {
+      if (wantsJson(req)) return res.status(400).json({ errors });
       return res.status(400).render('form', { mode: 'edit', t: { ...old, ...data }, errors });
     }
     await pool.query(
-      `UPDATE tickets SET title=$1, category=$2, priority=$3, description=$4, requester=$5, updated_at=NOW() WHERE id=$6`,
-      [data.title, data.category, data.priority, data.description, data.requester, old.id]);
-    if (old.priority !== data.priority) await note(old.id, `Öncelik: ${old.priority} → ${data.priority}`, req.user);
-    res.redirect('/tickets/' + old.id + '?ok=updated');
+      `UPDATE tickets SET title=$1, category=$2, category_id=$3, subcategory_id=$4, priority=$5, description=$6,
+         requester=$7, location=$8, updated_at=NOW() WHERE id=$9`,
+      [data.title, data.category, data.category_id, data.subcategory_id, data.priority, data.description,
+        data.requester, data.location || null, old.id]);
+    const files = await saveFiles(pool, req.files, { ticketId: old.id, userId: req.user.id });
+    if (files.length) log(req, old.id, 'Dosya eklendi', null, files.map(f => f.original_name).join(', '));
+    if (old.priority !== data.priority) {
+      await note(old.id, `Öncelik: ${old.priority} → ${data.priority}`, req.user);
+      log(req, old.id, 'Öncelik değişti', old.priority, data.priority);
+      await sla.setSLATargets(pool, old.id); // yeni önceliğe göre SLA hedefi
+    }
+    if (old.category !== data.category || old.subcategory_id !== data.subcategory_id) {
+      log(req, old.id, 'Kategori değişti', old.category, data.category);
+    }
+    if (old.title !== data.title || old.description !== data.description) log(req, old.id, 'Talep düzenlendi', null, null);
+    const to = '/tickets/' + old.id + '?ok=updated';
+    if (wantsJson(req)) return res.json({ ok: true, redirect: to });
+    res.redirect(to);
   }));
 
-  // ---- Durum / sorumlu (yalnızca IT) ----
+  // ---- Durum (yalnızca IT) ----
   app.post('/tickets/:id/status', requireIT, wrap(async (req, res, next) => {
     const t = await getTicket(req.params.id, req.user);
     if (!t) return next();
-    const status = clean(req.body.status, 15);
+    const status = clean(req.body.status, 20);
     if (!STATUSES.includes(status)) return res.status(400).send('Geçersiz durum.');
     if (status !== t.status) {
       await pool.query(
         `UPDATE tickets SET status = $1, updated_at = NOW(), resolved_at = ${status === 'Çözüldü' ? 'NOW()' : 'NULL'} WHERE id = $2`,
         [status, t.id]);
+      if (status !== 'Açık') await sla.recordFirstResponse(pool, t.id);
       await note(t.id, `Durum: ${t.status} → ${status}`, req.user);
-      await notify([t.created_by], t.id, `${app.locals.code(t.id)} durumu güncellendi: ${t.status} → ${status}`, req.user.id);
+      log(req, t.id, 'Durum değişti', t.status, status);
+      const extra = status === 'Bilgi Bekleniyor' ? ' — sizden ek bilgi bekleniyor' : '';
+      await notify([t.created_by], t.id, `${app.locals.code(t.id)} durumu: ${t.status} → ${status}${extra}`, req.user.id);
+      fire({ ...t, status }, 'status_changed');
     }
     res.redirect('/tickets/' + t.id + '?ok=status');
   }));
 
+  // ---- Sorumlu atama / üzerine alma / ekip değiştirme (yalnızca IT) ----
+  async function assignTo(req, t, agentId, agentName, agentUserId) {
+    if (agentId === t.assignee_id) return false;
+    await pool.query('UPDATE tickets SET assignee_id = $1, updated_at = NOW() WHERE id = $2', [agentId, t.id]);
+    await note(t.id, `Sorumlu: ${t.assignee_name || 'Atanmadı'} → ${agentName}`, req.user);
+    log(req, t.id, 'Sorumlu değişti', t.assignee_name || 'Atanmadı', agentName);
+    if (agentId) {
+      await notify([t.created_by], t.id, `${app.locals.code(t.id)} için sorumlu atandı: ${agentName}`, req.user.id);
+      if (agentUserId) await notify([agentUserId], t.id, `Size bir talep atandı: ${app.locals.code(t.id)} · ${t.title}`, req.user.id);
+      fire({ ...t, assignee_name: agentName }, 'assigned');
+    }
+    return true;
+  }
+
   app.post('/tickets/:id/assign', requireIT, wrap(async (req, res, next) => {
     const t = await getTicket(req.params.id, req.user);
     if (!t) return next();
-    let agentId = null, agentName = 'Atanmadı';
+    let agentId = null, agentName = 'Atanmadı', agentUserId = null;
     if (/^\d+$/.test(req.body.assignee_id || '')) {
-      const a = await pool.query('SELECT id, name FROM agents WHERE id = $1', [req.body.assignee_id]);
+      const a = await pool.query('SELECT id, name, user_id FROM agents WHERE id = $1', [req.body.assignee_id]);
       if (!a.rows[0]) return res.status(400).send('Geçersiz sorumlu.');
-      agentId = a.rows[0].id; agentName = a.rows[0].name;
+      ({ id: agentId, name: agentName, user_id: agentUserId } = a.rows[0]);
     }
-    if (agentId !== t.assignee_id) {
-      await pool.query('UPDATE tickets SET assignee_id = $1, updated_at = NOW() WHERE id = $2', [agentId, t.id]);
-      await note(t.id, `Sorumlu: ${t.assignee_name || 'Atanmadı'} → ${agentName}`, req.user);
-      if (agentId) await notify([t.created_by], t.id, `${app.locals.code(t.id)} için sorumlu atandı: ${agentName}`, req.user.id);
-    }
+    await assignTo(req, t, agentId, agentName, agentUserId);
     res.redirect('/tickets/' + t.id + '?ok=assigned');
+  }));
+
+  // Giriş yapan uzmanın uzman kaydı (yoksa oluşturulur)
+  async function myAgent(user) {
+    let a = await pool.query('SELECT id, name FROM agents WHERE user_id = $1', [user.id]);
+    if (a.rows[0]) return a.rows[0];
+    a = await pool.query('SELECT id, name FROM agents WHERE name = $1 AND user_id IS NULL', [user.full_name]);
+    if (a.rows[0]) {
+      await pool.query('UPDATE agents SET user_id = $1 WHERE id = $2', [user.id, a.rows[0].id]);
+      return a.rows[0];
+    }
+    return (await pool.query('INSERT INTO agents (name, user_id) VALUES ($1,$2) RETURNING id, name', [user.full_name, user.id])).rows[0];
+  }
+
+  app.post('/tickets/:id/take', requireIT, wrap(async (req, res, next) => {
+    const t = await getTicket(req.params.id, req.user);
+    if (!t) return next();
+    const me = await myAgent(req.user);
+    await assignTo(req, t, me.id, me.name, req.user.id);
+    if (t.status === 'Açık') {
+      await pool.query(`UPDATE tickets SET status = 'İşlemde' WHERE id = $1`, [t.id]);
+      await note(t.id, 'Durum: Açık → İşlemde', req.user);
+      log(req, t.id, 'Durum değişti', 'Açık', 'İşlemde');
+    }
+    res.redirect('/tickets/' + t.id + '?ok=taken');
+  }));
+
+  app.post('/tickets/:id/team', requireIT, wrap(async (req, res, next) => {
+    const t = await getTicket(req.params.id, req.user);
+    if (!t) return next();
+    const team = clean(req.body.team, 50);
+    if (!TEAMS.includes(team)) return res.status(400).send('Geçersiz ekip.');
+    if (team !== t.team) {
+      await pool.query('UPDATE tickets SET team = $1, assignee_id = NULL, updated_at = NOW() WHERE id = $2', [team, t.id]);
+      await note(t.id, `Ekip: ${t.team} → ${team}`, req.user);
+      log(req, t.id, 'Ekip değişti', t.team, team);
+      await notify([t.created_by], t.id, `${app.locals.code(t.id)} talebiniz ${team} ekibine yönlendirildi`, req.user.id);
+      fire({ ...t, team }, 'assigned');
+    }
+    res.redirect('/tickets/' + t.id + '?ok=team');
+  }));
+
+  // ---- Varlık bağlama (yalnızca IT) ----
+  app.post('/tickets/:id/assets', requireIT, wrap(async (req, res, next) => {
+    const t = await getTicket(req.params.id, req.user);
+    if (!t) return next();
+    if (/^\d+$/.test(req.body.asset_id || '')) {
+      const a = await pool.query('SELECT id, asset_tag FROM assets WHERE id = $1', [req.body.asset_id]);
+      const dup = await pool.query('SELECT 1 FROM asset_tickets WHERE asset_id = $1 AND ticket_id = $2', [req.body.asset_id, t.id]);
+      if (a.rows[0] && !dup.rows.length) {
+        await pool.query('INSERT INTO asset_tickets (asset_id, ticket_id) VALUES ($1,$2)', [a.rows[0].id, t.id]);
+        log(req, t.id, 'Varlık bağlandı', null, a.rows[0].asset_tag);
+      }
+    }
+    res.redirect('/tickets/' + t.id + '?ok=linked');
+  }));
+
+  app.post('/tickets/:id/assets/:assetId/unlink', requireIT, wrap(async (req, res, next) => {
+    const t = await getTicket(req.params.id, req.user);
+    if (!t) return next();
+    await pool.query('DELETE FROM asset_tickets WHERE ticket_id = $1 AND asset_id = $2', [t.id, req.params.assetId]);
+    res.redirect('/tickets/' + t.id);
   }));
 
   // ---- Sohbet: mesaj listesi (canlı güncelleme için tarayıcı birkaç saniyede bir sorar) ----
   app.get('/tickets/:id/messages', wrap(async (req, res, next) => {
     const t = await getTicket(req.params.id, req.user);
     if (!t) return next();
-    const after = Number(req.query.after) || 0;
-    const r = await pool.query('SELECT * FROM comments WHERE ticket_id = $1 AND id > $2 ORDER BY id ASC', [t.id, after]);
+    const rows = await publicComments(t.id, Number(req.query.after) || 0);
+    const files = await attachmentsFor(rows.map(c => c.id));
     res.json({
-      messages: r.rows.map(c => shapeMsg(c, req.user)),
+      messages: rows.map(c => shapeMsg(c, req.user, files[c.id])),
       status: t.status, status_slug: app.locals.slug(t.status), assignee: t.assignee_name || null
     });
   }));
 
-  // ---- Sohbet: mesaj gönder (JSON) ----
-  app.post('/tickets/:id/messages', wrap(async (req, res, next) => {
+  // ---- Sohbet: mesaj gönder (JSON veya dosyalı multipart) ----
+  app.post('/tickets/:id/messages', acceptFiles('files'), wrap(async (req, res, next) => {
     const t = await getTicket(req.params.id, req.user);
     if (!t) return next();
-    const body = clean(req.body.body, 1000);
-    if (body.length < 1) return res.status(400).json({ error: 'Mesaj boş olamaz.' });
-    res.json({ message: shapeMsg(await addMessage(t, req.user, body), req.user) });
+    if (req.uploadError) return res.status(400).json({ error: req.uploadError });
+    const body = clean(req.body.body, 2000);
+    if (body.length < 1 && !req.files.length) return res.status(400).json({ error: 'Mesaj boş olamaz.' });
+    res.json({ message: await addMessage(req, t, body || '📎 Dosya gönderildi', req.files) });
   }));
 
   // ---- Sohbet: JavaScript kapalıysa form gönderimi ----
-  app.post('/tickets/:id/comments', wrap(async (req, res, next) => {
+  app.post('/tickets/:id/comments', acceptFiles('files'), wrap(async (req, res, next) => {
     const t = await getTicket(req.params.id, req.user);
     if (!t) return next();
-    const body = clean(req.body.body, 1000);
-    if (body.length < 1) return res.redirect('/tickets/' + t.id);
-    await addMessage(t, req.user, body);
+    const body = clean(req.body.body, 2000);
+    if (body.length < 1 && !req.files.length) return res.redirect('/tickets/' + t.id);
+    await addMessage(req, t, body || '📎 Dosya gönderildi', req.files);
     res.redirect('/tickets/' + t.id + '?ok=commented');
+  }));
+
+  // ---- Ek dosya indirme (yetki kontrollü; iç not ekleri yalnızca IT) ----
+  const legacyUploads = process.env.UPLOAD_DIR || path.join(__dirname, 'uploads');
+  app.get('/attachments/:id', wrap(async (req, res, next) => {
+    if (!/^\d+$/.test(req.params.id)) return next();
+    const r = await pool.query(
+      `SELECT a.*, COALESCE(c.is_internal, FALSE) AS internal FROM attachments a
+       LEFT JOIN comments c ON c.id = a.comment_id WHERE a.id = $1`, [req.params.id]);
+    const a = r.rows[0];
+    if (!a || !(await getTicket(a.ticket_id, req.user)) || (a.internal && !isAgent(req.user))) return next();
+    let data = a.data;
+    if (!data) { // eski sürümde diske yazılmış dosyalar
+      const candidates = [path.join(legacyUploads, `ticket-${a.ticket_id}`, a.filename), path.join(legacyUploads, a.filename)];
+      const found = candidates.find(p => p.startsWith(legacyUploads) && fs.existsSync(p));
+      if (!found) return res.status(404).send('Dosya sunucuda bulunamadı (eski yükleme).');
+      data = fs.readFileSync(found);
+    }
+    const inline = /^image\/(png|jpe?g|gif|webp)$|^application\/pdf$/.test(a.mime_type || '');
+    res.setHeader('Content-Type', inline ? a.mime_type : 'application/octet-stream');
+    res.setHeader('Content-Disposition', `${inline ? 'inline' : 'attachment'}; filename*=UTF-8''${encodeURIComponent(a.original_name)}`);
+    res.setHeader('Cache-Control', 'private, max-age=3600');
+    res.send(data);
   }));
 
   // ---- Bildirimler ----
@@ -403,12 +716,15 @@ function createApp(pool, opts = {}) {
     res.json({ ok: true });
   }));
 
-  // ---- IT paneli: grafikler ve raporlar (yalnızca IT) ----
-  app.get('/dashboard', requireIT, wrap(async (req, res) => {
+  // ---- Yönetim panosu (IT, birim yöneticisi, admin) ----
+  app.get('/dashboard', requireStaff, wrap(async (req, res) => {
+    const params = [];
+    const s = scope(req.user, params);
     const r = await pool.query(
       `SELECT t.id, t.category, t.priority, t.status, t.created_at, t.resolved_at, a.name AS assignee
-       FROM tickets t LEFT JOIN agents a ON a.id = t.assignee_id`);
+       FROM tickets t LEFT JOIN agents a ON a.id = t.assignee_id${s ? ' WHERE ' + s : ''}`, params);
     const rows = r.rows;
+    const cats = (await categoryTree()).map(c => c.name);
     const tally = (key, order) => order.map(k => ({ label: k, n: rows.filter(x => x[key] === k).length }));
     const open = rows.filter(x => x.status !== 'Çözüldü');
     const byAgent = [...(await agentsList()).map(a => ({ label: a.name, n: open.filter(x => x.assignee === a.name).length })),
@@ -423,12 +739,11 @@ function createApp(pool, opts = {}) {
     const solved = rows.filter(x => x.status === 'Çözüldü' && x.resolved_at);
     let avg = null;
     if (solved.length) {
-      const mins = Math.round(solved.reduce((s, x) => s + (new Date(x.resolved_at) - new Date(x.created_at)), 0) / solved.length / 60000);
-      avg = mins < 60 ? `${mins} dk` : mins < 1440 ? `${Math.floor(mins / 60)} sa ${mins % 60} dk` : `${Math.floor(mins / 1440)} gün ${Math.floor((mins % 1440) / 60)} sa`;
+      avg = app.locals.minutes(solved.reduce((sum, x) => sum + (new Date(x.resolved_at) - new Date(x.created_at)), 0) / solved.length / 60000);
     }
     res.render('dashboard', {
       total: rows.length, active: open.length, solvedCount: solved.length, avg,
-      byStatus: tally('status', STATUSES), byCategory: tally('category', CATEGORIES),
+      byStatus: tally('status', STATUSES), byCategory: tally('category', cats),
       byPriority: tally('priority', PRIORITIES), byAgent, days
     });
   }));
@@ -442,64 +757,38 @@ function createApp(pool, opts = {}) {
   }));
 
   // ---- JSON API (yalnızca IT) ----
-  app.get('/api/tickets', (req, res, next) => {
-    if (req.user.role !== 'it') return res.status(403).json({ error: 'Yetki yok' });
-    next();
-  }, wrap(async (req, res) => {
+  app.get('/api/tickets', requireIT, wrap(async (req, res) => {
     const r = await pool.query(
       `SELECT t.id, t.title, t.category, t.priority, t.status, t.requester, a.name AS assignee, t.created_at
        FROM tickets t LEFT JOIN agents a ON a.id = t.assignee_id ORDER BY t.id DESC`);
     res.json(r.rows);
   }));
 
-  // ---- Bilgi Bankası ----
-  app.get('/kb', wrap(async (req, res) => {
-    res.render('kb-home', { query: req.query.q || null });
-  }));
+  // ---- Bilgi Bankası (self-servis) ----
+  require('./routes/kb')(app, { pool, wrap, requireIT, isAgent, kb, markdown, clean, categoryTree, MESSAGES });
+
+  // ---- Gelişmiş arama + toplu işlemler ----
+  require('./routes/search')(app, { pool, wrap, requireIT, isAgent, scope, clean, asArray, categoryTree, agentsList,
+    STATUSES, PRIORITIES, TEAMS, MESSAGES, note, log, notify, fire, getTicket });
 
   // ---- Varlık Yönetimi (yalnızca IT) ----
-  app.get('/assets', (req, res, next) => {
-    if (req.user.role !== 'it') return res.status(403).render('403');
-    next();
-  }, wrap(async (req, res) => {
-    res.render('assets');
-  }));
+  app.get('/assets', requireIT, (req, res) => res.render('assets'));
 
-  // ---- Admin Paneli (yalnızca IT) ----
-  app.get('/admin', (req, res, next) => {
-    if (req.user.role !== 'it') return res.status(403).render('403');
-    next();
-  }, wrap(async (req, res) => {
-    res.render('admin');
-  }));
-
-  // ---- Gelişmiş Arama ----
-  app.get('/search', wrap(async (req, res) => {
-    res.render('search');
-  }));
+  // ---- Admin Paneli (yalnızca Sistem Yöneticisi) ----
+  app.get('/admin', requireAdmin, (req, res) => res.render('admin'));
 
   // ---- API Routes (Genişletilmiş özellikler) ----
-  try {
-    const { createAPIRoutes } = require('./routes/api');
-    app.use('/api', createAPIRoutes(pool));
-    console.log('✓ API route\'ları yüklendi');
-  } catch (err) {
-    console.warn('⚠️  API route\'ları yüklenemedi:', err.message);
-  }
-
-  // ---- Statik dosya sunumu (uploads) ----
-  const uploadsPath = process.env.UPLOAD_DIR || path.join(__dirname, 'uploads');
-  if (fs.existsSync(uploadsPath)) {
-    app.use('/uploads', express.static(uploadsPath));
-  }
+  const { createAPIRoutes } = require('./routes/api');
+  app.use('/api', createAPIRoutes(pool, { getTicket, isAgent, isStaff, isAdmin, scope, log, notify, fire, suggestArticles, keywords }));
 
   app.use((req, res) => res.status(404).render('404'));
   // eslint-disable-next-line no-unused-vars
   app.use((err, req, res, next) => {
     console.error(err);
+    if (req.path.startsWith('/api/') || wantsJson(req)) return res.status(500).json({ error: 'Sunucu hatası' });
     res.status(500).render('error');
   });
   return app;
 }
 
-module.exports = { createApp, workStatus };
+module.exports = { createApp, workStatus, STATUSES, PRIORITIES, TEAMS, ROLES };

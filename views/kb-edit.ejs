@@ -1,0 +1,38 @@
+<%- include('partials/header', { title: a.id ? 'Makaleyi düzenle' : 'Yeni makale', nav: 'kb' }) %>
+<p class="crumb"><a href="/kb">Bilgi Bankası</a> / <%= a.id ? 'Düzenle' : 'Yeni makale' %></p>
+<div class="page-head"><h1><%= a.id ? 'Makaleyi düzenle' : 'Yeni makale' %></h1></div>
+
+<% if (Object.keys(errors).length) { %><div class="flash error" role="alert">Formda düzeltilmesi gereken alanlar var.</div><% } %>
+
+<form class="form" method="post" action="<%= a.id ? '/kb/' + encodeURIComponent(a.slug) + '/edit' : '/kb' %>">
+  <label class="field <%= errors.title ? 'bad' : '' %>">
+    <span>Başlık <strong>*</strong></span>
+    <input name="title" maxlength="200" required value="<%= a.title || '' %>" placeholder="Örn. Outlook e-posta imzası nasıl eklenir?">
+    <% if (errors.title) { %><em><%= errors.title %></em><% } %>
+  </label>
+  <div class="row two">
+    <label class="field"><span>Kategori</span>
+      <select name="category_id">
+        <option value="">Genel</option>
+        <% cats.forEach(c => { %><option value="<%= c.id %>" <%= a.category_id === c.id ? 'selected' : '' %>><%= c.name %></option><% }) %>
+      </select>
+    </label>
+    <label class="field"><span>Etiketler <small>(virgülle ayırın)</small></span>
+      <input name="tags" maxlength="300" value="<%= (a.tags || []).join(', ') %>" placeholder="imza, outlook, e-posta">
+    </label>
+  </div>
+  <label class="field"><span>Kısa özet</span>
+    <input name="excerpt" maxlength="300" value="<%= a.excerpt || '' %>" placeholder="Listelerde görünecek tek cümlelik açıklama">
+  </label>
+  <label class="field <%= errors.content ? 'bad' : '' %>">
+    <span>İçerik <strong>*</strong> <small>(Markdown: # başlık, **kalın**, - madde, 1. adım)</small></span>
+    <textarea name="content" rows="18" required><%= a.content || '' %></textarea>
+    <% if (errors.content) { %><em><%= errors.content %></em><% } %>
+  </label>
+  <label class="checkbox"><input type="checkbox" name="is_published" <%= a.is_published ? 'checked' : '' %>> Yayında (tüm kullanıcılar görür)</label>
+  <div class="actions">
+    <button class="btn primary" type="submit">Kaydet</button>
+    <a class="btn ghost" href="<%= a.id ? '/kb/' + encodeURIComponent(a.slug) : '/kb' %>">Vazgeç</a>
+  </div>
+</form>
+<%- include('partials/footer') %>

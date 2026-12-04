@@ -6,7 +6,8 @@ try {
 }
 
 const { createPool } = require('./db');
-const { init } = require('./db');
+const { bootstrap } = require('./lib/bootstrap');
+const slaMonitor = require('./lib/sla-monitor');
 const { createApp } = require('./app');
 
 (async () => {
@@ -18,18 +19,21 @@ const { createApp } = require('./app');
 
   const pool = createPool();
 
-  // Önce temel veritabanını başlat
-  console.log('📊 Temel veritabanı şeması kontrol ediliyor...');
-  await init(pool);
+  // Tüm şema (temel + genişletilmiş), geçişler ve örnek veriler her açılışta otomatik hazırlanır.
+  // Ayrıca "npm run init-extended" çalıştırmaya gerek yoktur.
+  console.log('📊 Veritabanı hazırlanıyor...');
+  await bootstrap(pool, { samples: process.env.LOAD_SAMPLE_DATA !== 'false' });
+  console.log('✓ Veritabanı hazır');
+
+  // SLA ihlal kontrolü: dakikada bir
+  slaMonitor.start(pool);
 
   const port = process.env.PORT || 3000;
   const app = createApp(pool);
 
   app.listen(port, () => {
     console.log('\n✅ Talep Masası hazır!');
-    console.log(`\n🌐 Uygulama çalışıyor: http://localhost:${port}`);
-    console.log('\n⚠️  NOT: Genişletilmiş özellikleri kullanmak için:');
-    console.log('   npm run init-extended\n');
+    console.log(`\n🌐 Uygulama çalışıyor: http://localhost:${port}\n`);
   });
 })().catch(err => {
   console.error('❌ Başlatma hatası:', err);

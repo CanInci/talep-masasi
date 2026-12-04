@@ -1,9 +1,9 @@
 <%- include('partials/header', { title: 'Talepler', nav: 'list' }) %>
-<% if (isIT) { %>
+<% if (isIT || isManager) { %>
 <div class="page-head">
   <div>
-    <span class="role-chip">IT Yönetim Paneli</span>
-    <h1>Tüm talepler</h1>
+    <span class="role-chip"><%= isIT ? 'IT Yönetim Paneli' : (user.department || '') + ' · Birim Yöneticisi' %></span>
+    <h1><%= isIT ? 'Tüm talepler' : 'Departman talepleri' %></h1>
     <p class="sub">Ekibin açık işlerini tek ekrandan takip edin, atayın ve çözün.</p>
   </div>
   <a class="btn primary" href="/tickets/new"><svg class="ic" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>Yeni talep</a>
@@ -20,7 +20,7 @@
 
 <% if (msg) { %><div class="flash" role="status"><%= msg %></div><% } %>
 
-<section class="stats <%= isIT ? 'five' : '' %>" aria-label="Özet">
+<section class="stats <%= isIT ? 'six' : 'five' %>" aria-label="Özet">
   <a class="stat s-acik" href="/?status=<%= encodeURIComponent('Açık') %>">
     <i class="stat-ic"><svg class="ic" viewBox="0 0 24 24"><path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.5 5h13L22 12v6a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2v-6z"/></svg></i>
     <span><b><%= stats['Açık'] %></b>Açık</span>
@@ -28,6 +28,10 @@
   <a class="stat s-islemde" href="/?status=<%= encodeURIComponent('İşlemde') %>">
     <i class="stat-ic"><svg class="ic" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></i>
     <span><b><%= stats['İşlemde'] %></b>İşlemde</span>
+  </a>
+  <a class="stat s-bekleniyor" href="/?status=<%= encodeURIComponent('Bilgi Bekleniyor') %>">
+    <i class="stat-ic"><svg class="ic" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.1 9a3 3 0 0 1 5.8 1c0 2-3 3-3 3M12 17h.01"/></svg></i>
+    <span><b><%= stats['Bilgi Bekleniyor'] %></b>Bilgi bekleniyor</span>
   </a>
   <a class="stat s-cozuldu" href="/?status=<%= encodeURIComponent('Çözüldü') %>">
     <i class="stat-ic"><svg class="ic" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/></svg></i>
@@ -46,7 +50,7 @@
 </section>
 
 <form class="filters" method="get" action="/">
-  <input type="search" name="q" value="<%= f.q %>" placeholder="Konu, açıklama veya talep sahibi ara" aria-label="Ara">
+  <input type="search" name="q" value="<%= f.q %>" placeholder="Talep no (TM-0012), konu veya talep sahibi" aria-label="Ara">
   <select name="status" aria-label="Durum">
     <option value="">Tüm durumlar</option>
     <% STATUSES.forEach(s => { %><option <%= f.status === s ? 'selected' : '' %>><%= s %></option><% }) %>
@@ -71,6 +75,7 @@
     <option value="priority" <%= f.sort === 'priority' ? 'selected' : '' %>>Önceliğe göre</option>
   </select>
   <button class="btn" type="submit">Filtrele</button>
+  <a class="btn ghost" href="/search">Gelişmiş arama</a>
   <% if (filtered) { %><a class="btn ghost" href="/">Temizle</a><% } %>
 </form>
 
@@ -93,7 +98,7 @@
   <% tickets.forEach(t => { %>
     <tr class="p-<%= slug(t.priority) %>">
       <td data-label="No" class="mono"><%= code(t.id) %></td>
-      <td data-label="Konu" class="subject"><a href="/tickets/<%= t.id %>"><%= t.title %></a><small><%= t.requester %></small></td>
+      <td data-label="Konu" class="subject"><a href="/tickets/<%= t.id %>"><%= t.title %></a><small><%= t.requester %><%= t.location ? ' · ' + t.location : '' %></small></td>
       <td data-label="Kategori"><%= t.category %></td>
       <td data-label="Öncelik"><span class="tag pr-<%= slug(t.priority) %>"><i class="dot"></i><%= t.priority %></span></td>
       <td data-label="Durum"><span class="tag st-<%= slug(t.status) %>"><i class="dot"></i><%= t.status %></span></td>

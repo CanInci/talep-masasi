@@ -1,0 +1,49 @@
+<%- include('partials/header', { title: a.title, nav: 'kb' }) %>
+<p class="crumb"><a href="/kb">Bilgi Bankası</a><% if (a.category_name) { %> / <a href="/kb?category=<%= a.category_id %>"><%= a.category_name %></a><% } %></p>
+
+<% if (msg && !voted) { %><div class="flash" role="status"><%= msg %></div><% } %>
+
+<div class="page-head">
+  <div>
+    <h1><%= a.title %></h1>
+    <p class="sub">
+      <% if (!a.is_published) { %><span class="kb-draft">Taslak</span> · <% } %>
+      <%= a.author_name || 'IT Destek' %> · <%= fmtDate(a.updated_at) %> · 👁 <%= a.view_count %>
+    </p>
+  </div>
+  <% if (isIT) { %>
+  <div class="head-actions">
+    <a class="btn" href="/kb/<%= encodeURIComponent(a.slug) %>/edit">Düzenle</a>
+    <form method="post" action="/kb/<%= encodeURIComponent(a.slug) %>/delete" data-confirm="Makale silinsin mi?"><button class="btn danger">Sil</button></form>
+  </div>
+  <% } %>
+</div>
+
+<div class="kb-article-layout">
+  <article class="card kb-body"><%- html %></article>
+  <aside>
+    <div class="card">
+      <h2>Bu makale işinize yaradı mı?</h2>
+      <% if (voted) { %>
+        <p class="muted">Geri bildiriminiz için teşekkürler.</p>
+      <% } else { %>
+      <form method="post" action="/kb/<%= encodeURIComponent(a.slug) %>/vote" class="kb-vote">
+        <button class="btn" name="helpful" value="yes">👍 Evet</button>
+        <button class="btn" name="helpful" value="no">👎 Hayır</button>
+      </form>
+      <% } %>
+      <p class="muted" style="margin-top:.8rem">Sorun devam ediyor mu?</p>
+      <a class="btn primary" href="/tickets/new">Destek talebi oluştur</a>
+    </div>
+    <% if (a.tags && a.tags.length) { %>
+    <div class="card"><h2>Etiketler</h2><p class="kb-tags"><% a.tags.forEach(t => { %><a href="/kb?q=<%= encodeURIComponent(t) %>">#<%= t %></a> <% }) %></p></div>
+    <% } %>
+    <% if (related.length) { %>
+    <div class="card"><h2>İlgili makaleler</h2>
+      <ul class="kb-related"><% related.forEach(r => { %><li><a href="/kb/<%= encodeURIComponent(r.slug) %>"><%= r.title %></a></li><% }) %></ul>
+    </div>
+    <% } %>
+  </aside>
+</div>
+
+<%- include('partials/footer') %>

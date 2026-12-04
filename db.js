@@ -25,7 +25,7 @@ async function init(pool) {
     id SERIAL PRIMARY KEY,
     title VARCHAR(120) NOT NULL,
     category VARCHAR(30) NOT NULL,
-    priority VARCHAR(10) NOT NULL DEFAULT 'Normal',
+    priority VARCHAR(10) NOT NULL DEFAULT 'Orta',
     status VARCHAR(15) NOT NULL DEFAULT 'Açık',
     description TEXT NOT NULL,
     requester VARCHAR(80) NOT NULL,
@@ -92,11 +92,11 @@ async function init(pool) {
     // [konu, kategori, öncelik, durum, açıklama, talep sahibi, sorumlu, oluşturan, kaç saat önce açıldı, kaç saat önce çözüldü]
     const seed = [
       ['Depo bilgisayarı açılmıyor', 'Donanım', 'Yüksek', 'Açık', 'Depo girişindeki bilgisayar güç düğmesine basılınca hiçbir tepki vermiyor. Sevkiyat kayıtları girilemiyor.', 'Depo Birimi', 1, depo, 5, null],
-      ['VPN bağlantısı sürekli kopuyor', 'Ağ', 'Normal', 'İşlemde', 'Evden çalışırken VPN yaklaşık 10 dakikada bir bağlantıyı kaybediyor.', 'Muhasebe Birimi', 2, muh, 26, null],
-      ['Yeni personel için e-posta hesabı', 'Hesap/Yetki', 'Normal', 'Açık', 'Pazartesi başlayacak muhasebe personeli için e-posta ve ERP erişimi açılması gerekiyor.', 'İK Birimi', null, ik, 30, null],
+      ['VPN bağlantısı sürekli kopuyor', 'Ağ/İnternet', 'Orta', 'İşlemde', 'Evden çalışırken VPN yaklaşık 10 dakikada bir bağlantıyı kaybediyor.', 'Muhasebe Birimi', 2, muh, 26, null],
+      ['Yeni personel için e-posta hesabı', 'Hesap/Yetki', 'Orta', 'Açık', 'Pazartesi başlayacak muhasebe personeli için e-posta ve ERP erişimi açılması gerekiyor.', 'İK Birimi', null, ik, 30, null],
       ['Yazıcı toner uyarısı', 'Donanım', 'Düşük', 'Çözüldü', '2. kat ortak yazıcı toner değişimi istiyor.', 'Depo Birimi', 3, depo, 74, 60],
       ['ERP raporlama ekranı hata veriyor', 'Yazılım', 'Acil', 'İşlemde', 'Aylık satış raporu alınırken "zaman aşımı" hatası çıkıyor. Ay sonu kapanışı etkileniyor.', 'Muhasebe Birimi', 1, muh, 52, null],
-      ['Ofis Wi-Fi şifresi çalışmıyor', 'Ağ', 'Düşük', 'Çözüldü', 'Misafir ağı şifresi güncellenmiş, yeni şifre bilinmiyor.', 'İK Birimi', 2, ik, 100, 96]
+      ['Ofis Wi-Fi şifresi çalışmıyor', 'Ağ/İnternet', 'Düşük', 'Çözüldü', 'Misafir ağı şifresi güncellenmiş, yeni şifre bilinmiyor.', 'İK Birimi', 2, ik, 100, 96]
     ];
     for (const t of seed) {
       const created = ago(t[8]);

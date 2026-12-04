@@ -2,7 +2,7 @@
 
 <div class="page-head">
   <div>
-    <span class="role-chip">IT Yönetim Paneli</span>
+    <span class="role-chip"><%= isManager ? (user.department || '') + ' · Birim Yöneticisi' : 'IT Yönetim Paneli' %></span>
     <h1>Dashboard</h1>
     <p class="sub">Talep yoğunluğu, dağılım ve performans metrikleri.</p>
   </div>
@@ -12,7 +12,7 @@
       <option value="30" selected>Son 30 gün</option>
       <option value="90">Son 90 gün</option>
     </select>
-    <a class="btn" href="/reports">📊 Detaylı Raporlar</a>
+    <a class="btn" href="/search">🔍 Gelişmiş arama</a>
   </div>
 </div>
 
@@ -59,7 +59,8 @@
     'İşlemde': '#d08a1e',
     'Çözüldü': '#2c7a55',
     'Düşük': '#94a3b0',
-    'Normal': '#4f86ad',
+    'Orta': '#4f86ad',
+    'Bilgi Bekleniyor': '#7a5cc0',
     'Yüksek': '#d08a1e',
     'Acil': '#c0392b'
   };
@@ -395,6 +396,7 @@
 </style>
 
 <script>
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 let currentRange = 30;
 
 async function loadDashboard() {
@@ -448,7 +450,7 @@ function updateDepartmentChart(data) {
   const max = Math.max(...data.map(d => d.count));
   document.getElementById('departmentBars').innerHTML = data.map(d => `
     <div class="hbar">
-      <span>${d.name}</span>
+      <span>${esc(d.name)}</span>
       <div class="track">
         <i style="width: ${(d.count / max) * 100}%; background: #4f86ad"></i>
       </div>
@@ -466,7 +468,7 @@ function updateLocationChart(data) {
   const max = Math.max(...data.map(d => d.count));
   document.getElementById('locationBars').innerHTML = data.map(d => `
     <div class="hbar">
-      <span>${d.name}</span>
+      <span>${esc(d.name)}</span>
       <div class="track">
         <i style="width: ${(d.count / max) * 100}%; background: #5b46a8"></i>
       </div>
@@ -505,7 +507,7 @@ function updateTopUsers(data) {
   const max = Math.max(...data.map(d => d.count));
   document.getElementById('topUsers').innerHTML = data.slice(0, 5).map((d, idx) => `
     <div class="hbar">
-      <span>${idx + 1}. ${d.name}</span>
+      <span>${idx + 1}. ${esc(d.name)}</span>
       <div class="track">
         <i style="width: ${(d.count / max) * 100}%; background: #0b7499"></i>
       </div>
@@ -527,7 +529,7 @@ function showAlerts(alerts) {
       <h3>⚠️ Kritik Uyarılar</h3>
       ${alerts.map(a => `
         <div class="alert-item">
-          <strong>${a.title}</strong> - ${a.message}
+          <strong>${esc(a.title)}</strong> — ${esc(a.message)}
           ${a.ticket_id ? `<a href="/tickets/${a.ticket_id}">Görüntüle</a>` : ''}
         </div>
       `).join('')}

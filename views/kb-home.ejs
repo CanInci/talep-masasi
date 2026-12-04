@@ -1,278 +1,83 @@
 <%- include('partials/header', { title: 'Bilgi Bankası', nav: 'kb' }) %>
 
+<%
+  const helpPct = a => (a.helpful_count + a.not_helpful_count) > 0
+    ? Math.round(a.helpful_count / (a.helpful_count + a.not_helpful_count) * 100) : null;
+  const item = a => {
+    const p = helpPct(a);
+    return `<a href="/kb/${encodeURIComponent(a.slug)}" class="kb-item">
+      <span class="kb-item-main"><b>${esc(a.title)}</b>
+        <small>📂 ${esc(a.category_name || 'Genel')}${a.is_published ? '' : ' · <em class="kb-draft">Taslak</em>'}</small></span>
+      <span class="kb-badges"><i>👁 ${a.view_count || 0}</i>${p !== null ? `<i class="ok">👍 %${p}</i>` : ''}</span></a>`;
+  };
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
+%>
+
 <div class="page-head">
-  <h1>📚 Bilgi Bankası</h1>
-  <p class="sub">Sık sorulan sorular ve çözümlere self-servis erişim</p>
-  <% if (isIT) { %>
-  <div class="head-actions">
-    <a class="btn primary" href="/kb/new">+ Yeni Makale</a>
+  <div>
+    <h1>Bilgi Bankası</h1>
+    <p class="sub">Talep açmadan önce çözümü burada arayın: e-posta imzası, POS bağlantısı, yazıcı, VPN ve daha fazlası.</p>
   </div>
+  <% if (isIT) { %><a class="btn primary" href="/kb/new">+ Yeni makale</a><% } %>
+</div>
+
+<% if (msg) { %><div class="flash" role="status"><%= msg %></div><% } %>
+
+<form class="kb-search" method="get" action="/kb">
+  <input type="search" name="q" value="<%= q %>" placeholder="Sorununuzu yazın (örn. yazıcı, imza, POS, VPN)" aria-label="Makale ara" autofocus>
+  <button class="btn primary" type="submit">Ara</button>
+</form>
+
+<% if (results) { %>
+<section class="card">
+  <h2><%= q ? `"${q}" için sonuçlar` : categoryName %> <small class="muted">(<%= results.length %>)</small></h2>
+  <% if (!results.length) { %>
+    <p class="muted">Sonuç bulunamadı. Sorununuz devam ediyorsa <a href="/tickets/new">destek talebi oluşturun</a>.</p>
+  <% } else { %>
+    <div class="kb-list"><%- results.map(item).join('') %></div>
   <% } %>
-</div>
-
-<!-- Arama -->
-<div class="kb-search">
-  <form method="get" action="/kb/search">
-    <input type="search" name="q" placeholder="🔍 Makale ara..." value="<%= query || '' %>" autofocus>
-    <button class="btn" type="submit">Ara</button>
-  </form>
-</div>
-
-<!-- Popüler Makaleler -->
-<section class="card">
-  <h2>⭐ En Popüler Makaleler</h2>
-  <div id="popularArticles" class="article-list"></div>
+  <p><a class="btn ghost" href="/kb">Tüm makaleler</a></p>
 </section>
+<% } %>
 
-<!-- Kategorilere Göre -->
+<% if (cats.length) { %>
 <section class="card">
-  <h2>📂 Kategorilere Göre</h2>
-  <div id="categoryList" class="category-grid"></div>
-</section>
-
-<!-- En Faydalı Makaleler -->
-<section class="card">
-  <h2>👍 En Faydalı Makaleler</h2>
-  <div id="helpfulArticles" class="article-list"></div>
-</section>
-
-<!-- Son Eklenenler -->
-<section class="card">
-  <h2>🆕 Son Eklenen Makaleler</h2>
-  <div id="recentArticles" class="article-list"></div>
-</section>
-
-<% if (isIT) { %>
-<!-- İstatistikler -->
-<section class="card">
-  <h2>📊 İstatistikler</h2>
-  <div class="stats-grid">
-    <div class="stat">
-      <span class="stat-label">Toplam Makale</span>
-      <b class="stat-value" id="totalArticles">0</b>
-    </div>
-    <div class="stat">
-      <span class="stat-label">Toplam Görüntülenme</span>
-      <b class="stat-value" id="totalViews">0</b>
-    </div>
-    <div class="stat">
-      <span class="stat-label">Ortalama Faydalılık</span>
-      <b class="stat-value" id="avgHelpfulness">0%</b>
-    </div>
+  <h2>Kategoriler</h2>
+  <div class="kb-cats">
+    <% cats.forEach(c => { %>
+      <a class="kb-cat <%= category === c.id ? 'on' : '' %>" href="/kb?category=<%= c.id %>">
+        <span class="kb-cat-ic"><%= c.icon || '📁' %></span><b><%= c.name %></b><small><%= c.n %> makale</small>
+      </a>
+    <% }) %>
   </div>
 </section>
 <% } %>
 
-<style>
-.kb-search {
-  margin: 2rem 0;
-}
-.kb-search form {
-  display: flex;
-  gap: 0.5rem;
-  max-width: 600px;
-  margin: 0 auto;
-}
-.kb-search input {
-  flex: 1;
-  padding: 0.75rem 1rem;
-  border: 2px solid #e0e0e0;
-  border-radius: 8px;
-  font-size: 1rem;
-}
-.kb-search input:focus {
-  border-color: #0066cc;
-  outline: none;
-}
+<div class="kb-cols">
+  <section class="card"><h2>⭐ En çok okunanlar</h2>
+    <% if (popular.length) { %><div class="kb-list"><%- popular.map(item).join('') %></div><% } else { %><p class="muted">Henüz makale yok.</p><% } %>
+  </section>
+  <section class="card"><h2>👍 En faydalılar</h2>
+    <% if (helpful.length) { %><div class="kb-list"><%- helpful.map(item).join('') %></div><% } else { %><p class="muted">Henüz makale yok.</p><% } %>
+  </section>
+</div>
 
-.article-list {
-  display: flex;
-  flex-direction: column;
-  gap: 1rem;
-  margin-top: 1rem;
-}
-.article-item {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  padding: 1rem;
-  border: 1px solid #e0e0e0;
-  border-radius: 8px;
-  transition: all 0.2s;
-  text-decoration: none;
-  color: inherit;
-}
-.article-item:hover {
-  border-color: #0066cc;
-  background: #f5f9ff;
-  transform: translateX(4px);
-}
-.article-info {
-  flex: 1;
-}
-.article-title {
-  font-weight: 600;
-  font-size: 1.1rem;
-  margin-bottom: 0.25rem;
-  color: #0066cc;
-}
-.article-meta {
-  font-size: 0.875rem;
-  color: #666;
-  display: flex;
-  gap: 1rem;
-}
-.article-actions {
-  display: flex;
-  gap: 0.5rem;
-  align-items: center;
-}
-.article-badge {
-  padding: 0.25rem 0.5rem;
-  border-radius: 4px;
-  font-size: 0.75rem;
-  font-weight: 600;
-}
-.badge-views {
-  background: #e3f2fd;
-  color: #1976d2;
-}
-.badge-helpful {
-  background: #e8f5e9;
-  color: #388e3c;
-}
+<section class="card"><h2>🆕 Son güncellenenler</h2>
+  <% if (recent.length) { %><div class="kb-list"><%- recent.map(item).join('') %></div><% } else { %><p class="muted">Henüz makale yok.</p><% } %>
+</section>
 
-.category-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
-  gap: 1rem;
-  margin-top: 1rem;
-}
-.category-card {
-  padding: 1.5rem;
-  border: 2px solid #e0e0e0;
-  border-radius: 8px;
-  text-align: center;
-  cursor: pointer;
-  transition: all 0.2s;
-  text-decoration: none;
-  color: inherit;
-}
-.category-card:hover {
-  border-color: #0066cc;
-  background: #f5f9ff;
-  transform: translateY(-4px);
-  box-shadow: 0 4px 12px rgba(0,0,0,0.1);
-}
-.category-icon {
-  font-size: 2.5rem;
-  margin-bottom: 0.5rem;
-}
-.category-name {
-  font-weight: 600;
-  margin-bottom: 0.25rem;
-}
-.category-count {
-  font-size: 0.875rem;
-  color: #666;
-}
-
-.stats-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
-  gap: 1rem;
-  margin-top: 1rem;
-}
-.stat {
-  text-align: center;
-  padding: 1rem;
-  background: #f5f5f5;
-  border-radius: 8px;
-}
-.stat-label {
-  display: block;
-  font-size: 0.875rem;
-  color: #666;
-  margin-bottom: 0.5rem;
-}
-.stat-value {
-  font-size: 2rem;
-  color: #0066cc;
-}
-</style>
-
-<script>
-async function loadKBHome() {
-  try {
-    // Popüler makaleler
-    const popular = await fetch('/api/kb/popular?limit=5').then(r => r.json());
-    document.getElementById('popularArticles').innerHTML = popular.map(renderArticle).join('');
-
-    // En faydalı makaleler
-    const helpful = await fetch('/api/kb/helpful?limit=5').then(r => r.json());
-    document.getElementById('helpfulArticles').innerHTML = helpful.map(renderArticle).join('');
-
-    // Son eklenenler
-    const recent = await fetch('/api/kb/articles?limit=5').then(r => r.json());
-    document.getElementById('recentArticles').innerHTML = recent.map(renderArticle).join('');
-
-    // Kategoriler
-    const categories = await fetch('/api/categories').then(r => r.json());
-    const catCounts = await Promise.all(
-      categories.map(async c => {
-        const count = await fetch(`/api/kb/articles?category_id=${c.id}`).then(r => r.json());
-        return { ...c, count: count.length };
-      })
-    );
-    document.getElementById('categoryList').innerHTML = catCounts
-      .filter(c => c.count > 0)
-      .map(c => `
-        <a href="/kb/category/${c.id}" class="category-card">
-          <div class="category-icon">${c.icon || '📁'}</div>
-          <div class="category-name">${c.name}</div>
-          <div class="category-count">${c.count} makale</div>
-        </a>
-      `).join('');
-
-    <% if (isIT) { %>
-    // İstatistikler
-    const stats = await fetch('/api/kb/stats').then(r => r.json());
-    document.getElementById('totalArticles').textContent = stats.total_articles || 0;
-    document.getElementById('totalViews').textContent = stats.total_views || 0;
-    const helpfulness = stats.total_helpful && stats.total_votes
-      ? ((stats.total_helpful / stats.total_votes) * 100).toFixed(0)
-      : 0;
-    document.getElementById('avgHelpfulness').textContent = helpfulness + '%';
-    <% } %>
-
-  } catch (err) {
-    console.error('KB ana sayfa yüklenemedi:', err);
-  }
-}
-
-function renderArticle(article) {
-  const helpfulness = article.helpful_count + article.not_helpful_count > 0
-    ? ((article.helpful_count / (article.helpful_count + article.not_helpful_count)) * 100).toFixed(0)
-    : 0;
-
-  return `
-    <a href="/kb/${article.slug}" class="article-item">
-      <div class="article-info">
-        <div class="article-title">${article.title}</div>
-        <div class="article-meta">
-          <span>📂 ${article.category_name || 'Genel'}</span>
-          <span>👤 ${article.author_name}</span>
-        </div>
-      </div>
-      <div class="article-actions">
-        <span class="article-badge badge-views">👁️ ${article.view_count || 0}</span>
-        ${helpfulness > 0 ? `<span class="article-badge badge-helpful">👍 ${helpfulness}%</span>` : ''}
-      </div>
-    </a>
-  `;
-}
-
-loadKBHome();
-</script>
+<% if (isIT) { %>
+  <% if (drafts.length) { %>
+  <section class="card"><h2>📝 Taslaklar (yalnızca IT görür)</h2><div class="kb-list"><%- drafts.map(item).join('') %></div></section>
+  <% } %>
+  <% if (stats) { const votes = Number(stats.total_helpful || 0) + Number(stats.total_not_helpful || 0); %>
+  <section class="kpis kb-stats">
+    <div class="kpi"><span>Toplam makale</span><b><%= stats.total_articles %></b></div>
+    <div class="kpi"><span>Yayında</span><b><%= stats.published_articles %></b></div>
+    <div class="kpi"><span>Toplam görüntülenme</span><b><%= stats.total_views || 0 %></b></div>
+    <div class="kpi"><span>Faydalı bulunma</span><b>%<%= votes ? Math.round(Number(stats.total_helpful) / votes * 100) : 0 %></b></div>
+  </section>
+  <% } %>
+<% } %>
 
 <%- include('partials/footer') %>

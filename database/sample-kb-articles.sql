@@ -196,7 +196,7 @@ Barkod | Ürün Adı | Fiyat | Stok | Kategori | KDV
 INSERT INTO kb_articles (title, slug, category_id, content, excerpt, tags, is_published, author_id)
 VALUES (
   'Yazıcı Yazdırmıyor - İlk Kontroller',
-  'yazici-yazdir miyor-cozum',
+  'yazici-yazdirmiyor-cozum',
   NULL,
   E'# Yazıcı Yazdırmıyor - Hızlı Çözümler
 
@@ -623,7 +623,7 @@ VALUES (
 ### Şifre İpuçları:
 
 💡 **Şifre cümlesi kullanın:**
-"Ben Troy AVM'de 5 yıldır çalışıyorum!"
+"Ben Troy AVM''de 5 yıldır çalışıyorum!"
 → `BtA5yç!` (baş harfler + sayı + özel karakter)
 
 💡 **Her sistem için farklı şifre**

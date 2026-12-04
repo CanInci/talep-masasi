@@ -1,665 +1,347 @@
 <%- include('partials/header', { title: 'Yönetim Paneli', nav: 'admin' }) %>
 
 <div class="page-head">
-  <h1>⚙️ Yönetim Paneli</h1>
-  <p class="sub">Sistem ayarları, kategoriler, şablonlar ve SLA politikaları</p>
-</div>
-
-<!-- Admin Tabs -->
-<div class="admin-tabs">
-  <button class="tab-btn active" onclick="switchAdminTab('categories')">📂 Kategoriler</button>
-  <button class="tab-btn" onclick="switchAdminTab('templates')">💬 Hazır Yanıtlar</button>
-  <button class="tab-btn" onclick="switchAdminTab('sla')">⏱️ SLA Politikaları</button>
-  <button class="tab-btn" onclick="switchAdminTab('integrations')">🔗 Entegrasyonlar</button>
-  <button class="tab-btn" onclick="switchAdminTab('users')">👥 Kullanıcılar</button>
-</div>
-
-<!-- Kategoriler -->
-<div id="categoriesTab" class="admin-tab active">
-  <section class="card">
-    <div class="card-header">
-      <h2>Kategori Yönetimi</h2>
-      <button class="btn primary" onclick="showCategoryModal()">+ Yeni Kategori</button>
-    </div>
-    <div id="categoryTree" class="category-tree"></div>
-  </section>
-</div>
-
-<!-- Hazır Yanıtlar -->
-<div id="templatesTab" class="admin-tab" style="display: none;">
-  <section class="card">
-    <div class="card-header">
-      <h2>Hazır Yanıt Şablonları</h2>
-      <button class="btn primary" onclick="showTemplateModal()">+ Yeni Şablon</button>
-    </div>
-    <div id="templateList"></div>
-  </section>
-</div>
-
-<!-- SLA Politikaları -->
-<div id="slaTab" class="admin-tab" style="display: none;">
-  <section class="card">
-    <div class="card-header">
-      <h2>SLA (Service Level Agreement) Politikaları</h2>
-      <button class="btn primary" onclick="showSLAModal()">+ Yeni Politika</button>
-    </div>
-    <div id="slaPolicyList"></div>
-  </section>
-</div>
-
-<!-- Entegrasyonlar -->
-<div id="integrationsTab" class="admin-tab" style="display: none;">
-  <section class="card">
-    <div class="card-header">
-      <h2>Webhook Entegrasyonları</h2>
-      <button class="btn primary" onclick="showIntegrationModal()">+ Yeni Entegrasyon</button>
-    </div>
-    <div id="integrationList"></div>
-  </section>
-</div>
-
-<!-- Kullanıcılar -->
-<div id="usersTab" class="admin-tab" style="display: none;">
-  <section class="card">
-    <div class="card-header">
-      <h2>Kullanıcı Yönetimi</h2>
-      <button class="btn primary" onclick="showUserModal()">+ Yeni Kullanıcı</button>
-    </div>
-    <div id="userList"></div>
-  </section>
-</div>
-
-<!-- Kategori Modal -->
-<div id="categoryModal" class="modal">
-  <div class="modal-content">
-    <div class="modal-header">
-      <h3 id="categoryModalTitle">Yeni Kategori</h3>
-      <button class="modal-close" onclick="closeCategoryModal()">×</button>
-    </div>
-    <form id="categoryForm" onsubmit="saveCategory(event)">
-      <input type="hidden" id="categoryId">
-      <label class="field">
-        <span>Kategori Adı <strong>*</strong></span>
-        <input type="text" id="categoryName" required>
-      </label>
-      <label class="field">
-        <span>Üst Kategori</span>
-        <select id="parentCategory">
-          <option value="">Ana Kategori</option>
-        </select>
-      </label>
-      <label class="field">
-        <span>İkon (Emoji)</span>
-        <input type="text" id="categoryIcon" placeholder="📁" maxlength="2">
-      </label>
-      <label class="field">
-        <span>Açıklama</span>
-        <textarea id="categoryDescription" rows="2"></textarea>
-      </label>
-      <div class="modal-actions">
-        <button type="submit" class="btn primary">Kaydet</button>
-        <button type="button" class="btn ghost" onclick="closeCategoryModal()">İptal</button>
-      </div>
-    </form>
+  <div>
+    <span class="role-chip">Sistem Yöneticisi</span>
+    <h1>Yönetim paneli</h1>
+    <p class="sub">Kategoriler, hazır yanıtlar, SLA politikaları, Teams/Slack bildirimleri ve kullanıcı rolleri.</p>
   </div>
 </div>
 
-<!-- Template Modal -->
-<div id="templateModal" class="modal">
-  <div class="modal-content">
-    <div class="modal-header">
-      <h3>Hazır Yanıt Şablonu</h3>
-      <button class="modal-close" onclick="closeTemplateModal()">×</button>
-    </div>
-    <form id="templateForm" onsubmit="saveTemplate(event)">
-      <input type="hidden" id="templateId">
-      <label class="field">
-        <span>Başlık <strong>*</strong></span>
-        <input type="text" id="templateTitle" required>
-      </label>
-      <label class="field">
-        <span>Kısayol (Shortcut)</span>
-        <input type="text" id="templateShortcut" placeholder="sifre-sifirlama">
-      </label>
-      <label class="field">
-        <span>Kategori</span>
-        <input type="text" id="templateCategory" placeholder="Şifre">
-      </label>
-      <label class="field">
-        <span>Mesaj İçeriği <strong>*</strong></span>
-        <textarea id="templateBody" rows="6" required></textarea>
-      </label>
-      <div class="modal-actions">
-        <button type="submit" class="btn primary">Kaydet</button>
-        <button type="button" class="btn ghost" onclick="closeTemplateModal()">İptal</button>
-      </div>
-    </form>
-  </div>
+<div class="admin-tabs" role="tablist">
+  <button class="tab-btn active" data-tab="categories">📂 Kategoriler</button>
+  <button class="tab-btn" data-tab="templates">💬 Hazır yanıtlar</button>
+  <button class="tab-btn" data-tab="sla">⏱️ SLA</button>
+  <button class="tab-btn" data-tab="integrations">🔔 Bildirim entegrasyonları</button>
+  <button class="tab-btn" data-tab="users">👥 Kullanıcılar ve roller</button>
+  <button class="tab-btn" data-tab="audit">📋 İşlem geçmişi</button>
 </div>
 
-<!-- SLA Modal -->
-<div id="slaModal" class="modal">
-  <div class="modal-content">
-    <div class="modal-header">
-      <h3>SLA Politikası</h3>
-      <button class="modal-close" onclick="closeSLAModal()">×</button>
+<section class="card admin-tab active" id="categoriesTab">
+  <div class="card-header"><h2>Kategoriler</h2><button class="btn primary" data-open="category">+ Yeni kategori</button></div>
+  <p class="muted">Talep formunda ana kategori seçilince alt kategoriler açılır (örn. Donanım › Yazıcı / POS).</p>
+  <div id="categoryTree"></div>
+</section>
+
+<section class="card admin-tab" id="templatesTab">
+  <div class="card-header"><h2>Hazır yanıt şablonları</h2><button class="btn primary" data-open="template">+ Yeni şablon</button></div>
+  <div id="templateList"></div>
+</section>
+
+<section class="card admin-tab" id="slaTab">
+  <div class="card-header"><h2>SLA politikaları</h2><button class="btn primary" data-open="sla">+ Yeni politika</button></div>
+  <p class="muted">İlk yanıt veya çözüm süresi aşılınca IT ekibine, birim yöneticisine ve sistem yöneticisine otomatik uyarı düşer; süre %80'e ulaşınca erken uyarı gönderilir.</p>
+  <div id="slaPolicyList"></div>
+</section>
+
+<section class="card admin-tab" id="integrationsTab">
+  <div class="card-header"><h2>Microsoft Teams / Slack / Webhook</h2><button class="btn primary" data-open="integration">+ Yeni entegrasyon</button></div>
+  <p class="muted">Talep açıldığında, atandığında, yanıt geldiğinde, durum değiştiğinde veya SLA aşıldığında seçilen kanala anlık bildirim gönderilir.
+    Teams için kanal → <i>Bağlayıcılar / İş akışları</i> → <i>Gelen Web Kancası</i> URL'ini yapıştırın.</p>
+  <div id="integrationList"></div>
+</section>
+
+<section class="card admin-tab" id="usersTab">
+  <div class="card-header"><h2>Kullanıcılar ve roller</h2><button class="btn primary" data-open="user">+ Yeni kullanıcı</button></div>
+  <ul class="role-help">
+    <li><b>Standart Kullanıcı</b> — kendi taleplerini açar ve izler</li>
+    <li><b>Destek Uzmanı</b> — tüm talepleri yönetir, iç not, varlık</li>
+    <li><b>Birim Yöneticisi</b> — kendi departmanının taleplerini ve panoyu görür, SLA uyarısı alır</li>
+    <li><b>Sistem Yöneticisi</b> — tüm yetkiler + bu panel</li>
+  </ul>
+  <div id="userList"></div>
+</section>
+
+<section class="card admin-tab" id="auditTab">
+  <div class="card-header"><h2>Son işlemler</h2><button class="btn ghost" id="auditRefresh">Yenile</button></div>
+  <div id="auditList"></div>
+</section>
+
+<!-- Modallar -->
+<div id="categoryModal" class="modal"><div class="modal-content">
+  <div class="modal-header"><h3>Kategori</h3><button class="modal-close" data-close>×</button></div>
+  <form id="categoryForm">
+    <input type="hidden" name="id">
+    <label class="field"><span>Ad <strong>*</strong></span><input name="name" required maxlength="100"></label>
+    <label class="field"><span>Üst kategori</span><select name="parent_id" id="parentCategory"><option value="">— Ana kategori —</option></select></label>
+    <div class="row two">
+      <label class="field"><span>İkon (emoji)</span><input name="icon" maxlength="4" placeholder="📁"></label>
+      <label class="field"><span>Sıra</span><input name="sort_order" type="number" value="0"></label>
     </div>
-    <form id="slaForm" onsubmit="saveSLA(event)">
-      <input type="hidden" id="slaId">
-      <label class="field">
-        <span>Politika Adı <strong>*</strong></span>
-        <input type="text" id="slaName" required>
-      </label>
-      <label class="field">
-        <span>Öncelik</span>
-        <select id="slaPriority">
-          <option value="">Tümü</option>
-          <option value="Acil">Acil</option>
-          <option value="Yüksek">Yüksek</option>
-          <option value="Normal">Normal</option>
-          <option value="Düşük">Düşük</option>
-        </select>
-      </label>
-      <label class="field">
-        <span>İlk Yanıt Süresi (dakika) <strong>*</strong></span>
-        <input type="number" id="slaFirstResponse" required min="1">
-      </label>
-      <label class="field">
-        <span>Çözüm Süresi (dakika) <strong>*</strong></span>
-        <input type="number" id="slaResolution" required min="1">
-      </label>
-      <label class="checkbox">
-        <input type="checkbox" id="slaWorkHours">
-        <span>Sadece çalışma saatleri (Hafta içi 09:00-18:00)</span>
-      </label>
-      <div class="modal-actions">
-        <button type="submit" class="btn primary">Kaydet</button>
-        <button type="button" class="btn ghost" onclick="closeSLAModal()">İptal</button>
-      </div>
-    </form>
-  </div>
-</div>
+    <label class="field"><span>Açıklama</span><input name="description" maxlength="300"></label>
+    <div class="modal-actions"><button class="btn primary">Kaydet</button><button type="button" class="btn ghost" data-close>İptal</button></div>
+  </form>
+</div></div>
 
-<!-- Integration Modal -->
-<div id="integrationModal" class="modal">
-  <div class="modal-content">
-    <div class="modal-header">
-      <h3>Webhook Entegrasyonu</h3>
-      <button class="modal-close" onclick="closeIntegrationModal()">×</button>
+<div id="templateModal" class="modal"><div class="modal-content">
+  <div class="modal-header"><h3>Hazır yanıt</h3><button class="modal-close" data-close>×</button></div>
+  <form id="templateForm">
+    <input type="hidden" name="id">
+    <label class="field"><span>Başlık <strong>*</strong></span><input name="title" required maxlength="100"></label>
+    <div class="row two">
+      <label class="field"><span>Kısayol</span><input name="shortcut" maxlength="30" placeholder="/sifre"></label>
+      <label class="field"><span>Kategori</span><input name="category" maxlength="50" placeholder="Hesap/Yetki"></label>
     </div>
-    <form id="integrationForm" onsubmit="saveIntegration(event)">
-      <input type="hidden" id="integrationId">
-      <label class="field">
-        <span>Entegrasyon Adı <strong>*</strong></span>
-        <input type="text" id="integrationName" required>
-      </label>
-      <label class="field">
-        <span>Tip <strong>*</strong></span>
-        <select id="integrationType" required>
-          <option value="">Seçin</option>
-          <option value="teams">Microsoft Teams</option>
-          <option value="slack">Slack</option>
-          <option value="webhook">Genel Webhook</option>
-        </select>
-      </label>
-      <label class="field">
-        <span>Webhook URL <strong>*</strong></span>
-        <input type="url" id="integrationUrl" required>
-      </label>
-      <label class="field">
-        <span>Tetikleyiciler</span>
-        <div class="checkbox-group">
-          <label class="checkbox"><input type="checkbox" value="ticket_created"> Talep oluşturuldu</label>
-          <label class="checkbox"><input type="checkbox" value="status_changed"> Durum değişti</label>
-          <label class="checkbox"><input type="checkbox" value="assigned"> Sorumlu atandı</label>
-          <label class="checkbox"><input type="checkbox" value="comment_added"> Yorum eklendi</label>
-          <label class="checkbox"><input type="checkbox" value="sla_warning"> SLA uyarısı</label>
-        </div>
-      </label>
-      <label class="checkbox">
-        <input type="checkbox" id="integrationActive" checked>
-        <span>Aktif</span>
-      </label>
-      <div class="modal-actions">
-        <button type="submit" class="btn primary">Kaydet</button>
-        <button type="button" class="btn" onclick="testIntegration()">🧪 Test Et</button>
-        <button type="button" class="btn ghost" onclick="closeIntegrationModal()">İptal</button>
-      </div>
-    </form>
-  </div>
-</div>
+    <label class="field"><span>Metin <strong>*</strong></span><textarea name="body" rows="8" required></textarea></label>
+    <div class="modal-actions"><button class="btn primary">Kaydet</button><button type="button" class="btn ghost" data-close>İptal</button></div>
+  </form>
+</div></div>
 
-<style>
-.admin-tabs {
-  display: flex;
-  gap: 0.5rem;
-  margin: 2rem 0 1rem;
-  border-bottom: 2px solid #e0e0e0;
-  flex-wrap: wrap;
-}
-.tab-btn {
-  background: none;
-  border: none;
-  padding: 0.75rem 1.5rem;
-  cursor: pointer;
-  border-bottom: 2px solid transparent;
-  margin-bottom: -2px;
-  transition: all 0.2s;
-  font-weight: 500;
-}
-.tab-btn.active {
-  border-bottom-color: #0066cc;
-  color: #0066cc;
-}
+<div id="slaModal" class="modal"><div class="modal-content">
+  <div class="modal-header"><h3>SLA politikası</h3><button class="modal-close" data-close>×</button></div>
+  <form id="slaForm">
+    <input type="hidden" name="id">
+    <label class="field"><span>Ad <strong>*</strong></span><input name="name" required maxlength="100"></label>
+    <label class="field"><span>Öncelik</span>
+      <select name="priority"><option value="">Tümü (genel)</option><% PRIORITIES.forEach(p => { %><option><%= p %></option><% }) %></select></label>
+    <div class="row two">
+      <label class="field"><span>İlk yanıt (dk) <strong>*</strong></span><input name="first_response_minutes" type="number" min="1" required></label>
+      <label class="field"><span>Çözüm (dk) <strong>*</strong></span><input name="resolution_minutes" type="number" min="1" required></label>
+    </div>
+    <label class="checkbox"><input type="checkbox" name="work_hours_only" checked> Sadece mesai saatlerinde say (hafta içi 09–18)</label>
+    <div class="modal-actions"><button class="btn primary">Kaydet</button><button type="button" class="btn ghost" data-close>İptal</button></div>
+  </form>
+</div></div>
 
-.card-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin-bottom: 1.5rem;
-}
+<div id="integrationModal" class="modal"><div class="modal-content">
+  <div class="modal-header"><h3>Bildirim entegrasyonu</h3><button class="modal-close" data-close>×</button></div>
+  <form id="integrationForm">
+    <input type="hidden" name="id">
+    <label class="field"><span>Ad <strong>*</strong></span><input name="name" required maxlength="50" placeholder="IT Destek Teams kanalı"></label>
+    <label class="field"><span>Tip <strong>*</strong></span>
+      <select name="type" required><option value="teams">Microsoft Teams</option><option value="slack">Slack</option><option value="webhook">Genel webhook (JSON)</option></select></label>
+    <label class="field"><span>Webhook URL <strong>*</strong></span><input name="webhook_url" type="url" placeholder="https://…"><small class="muted" id="urlHint"></small></label>
+    <fieldset><legend>Hangi olaylarda?</legend>
+      <label class="checkbox"><input type="checkbox" name="triggers" value="ticket_created" checked> Talep açıldı</label>
+      <label class="checkbox"><input type="checkbox" name="triggers" value="assigned" checked> Atandı / ekip değişti</label>
+      <label class="checkbox"><input type="checkbox" name="triggers" value="comment_added"> Yanıt geldi</label>
+      <label class="checkbox"><input type="checkbox" name="triggers" value="status_changed" checked> Durum değişti / kapandı</label>
+      <label class="checkbox"><input type="checkbox" name="triggers" value="sla_warning"> SLA erken uyarı</label>
+      <label class="checkbox"><input type="checkbox" name="triggers" value="sla_breach" checked> SLA ihlali</label>
+    </fieldset>
+    <label class="checkbox"><input type="checkbox" name="is_active" checked> Aktif</label>
+    <div class="modal-actions">
+      <button type="button" class="btn ghost" id="testWebhookBtn">🧪 Test gönder</button>
+      <button class="btn primary">Kaydet</button><button type="button" class="btn ghost" data-close>İptal</button>
+    </div>
+  </form>
+</div></div>
 
-.category-tree {
-  display: flex;
-  flex-direction: column;
-  gap: 0.5rem;
-}
-.category-item {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  padding: 0.75rem;
-  border: 1px solid #e0e0e0;
-  border-radius: 6px;
-}
-.category-item.sub {
-  margin-left: 2rem;
-  background: #f9f9f9;
-}
-.category-info {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-}
-.category-actions {
-  display: flex;
-  gap: 0.25rem;
-}
-
-.template-item,
-.sla-item,
-.integration-item {
-  padding: 1rem;
-  border: 1px solid #e0e0e0;
-  border-radius: 6px;
-  margin-bottom: 0.5rem;
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-}
-.template-body {
-  font-size: 0.875rem;
-  color: #666;
-  margin-top: 0.5rem;
-}
-
-.checkbox-group {
-  display: flex;
-  flex-direction: column;
-  gap: 0.5rem;
-  padding: 0.5rem 0;
-}
-</style>
+<div id="userModal" class="modal"><div class="modal-content">
+  <div class="modal-header"><h3>Kullanıcı</h3><button class="modal-close" data-close>×</button></div>
+  <form id="userForm">
+    <input type="hidden" name="id">
+    <div class="row two">
+      <label class="field"><span>Kullanıcı adı <strong>*</strong></span><input name="username" maxlength="40" pattern="[a-z0-9._\-]{2,40}" required></label>
+      <label class="field"><span>Ad soyad / birim <strong>*</strong></span><input name="full_name" maxlength="80" required></label>
+    </div>
+    <div class="row two">
+      <label class="field"><span>Rol</span><select name="role"><% Object.entries(ROLES).forEach(([k, v]) => { %><option value="<%= k %>"><%= v %></option><% }) %></select></label>
+      <label class="field"><span>Departman</span><select name="department" id="userDept"><option value="">—</option></select></label>
+    </div>
+    <div class="row two">
+      <label class="field"><span>Mağaza / lokasyon</span><select name="location" id="userLoc"><option value="">—</option></select></label>
+      <label class="field"><span>Parola <small id="pwHint">(en az 6 karakter)</small></span><input name="password" type="password" minlength="6" autocomplete="new-password"></label>
+    </div>
+    <label class="checkbox"><input type="checkbox" name="is_active" checked> Hesap aktif</label>
+    <div class="modal-actions"><button class="btn primary">Kaydet</button><button type="button" class="btn ghost" data-close>İptal</button></div>
+  </form>
+</div></div>
 
 <script>
-let currentTab = 'categories';
-
-function switchAdminTab(tab) {
-  currentTab = tab;
-  document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
-  document.querySelectorAll('.admin-tab').forEach(t => t.style.display = 'none');
-
-  event.target.classList.add('active');
-  document.getElementById(tab + 'Tab').style.display = 'block';
-
-  if (tab === 'categories') loadCategories();
-  else if (tab === 'templates') loadTemplates();
-  else if (tab === 'sla') loadSLAPolicies();
-  else if (tab === 'integrations') loadIntegrations();
-  else if (tab === 'users') loadUsers();
-}
-
-// Kategoriler
-async function loadCategories() {
-  try {
-    const res = await fetch('/api/categories');
-    const categories = await res.json();
-
-    // Parent select'i güncelle
-    const parentSelect = document.getElementById('parentCategory');
-    parentSelect.innerHTML = '<option value="">Ana Kategori</option>' +
-      categories.filter(c => !c.parent_id).map(c =>
-        `<option value="${c.id}">${c.name}</option>`
-      ).join('');
-
-    // Kategori ağacını render et
-    const tree = document.getElementById('categoryTree');
-    tree.innerHTML = categories.filter(c => !c.parent_id).map(main => {
-      const subs = categories.filter(c => c.parent_id === main.id);
-      return `
-        <div class="category-item">
-          <div class="category-info">
-            <span>${main.icon || '📁'}</span>
-            <strong>${main.name}</strong>
-            ${subs.length > 0 ? `<span class="badge">${subs.length} alt</span>` : ''}
-          </div>
-          <div class="category-actions">
-            <button class="btn ghost small" onclick="editCategory(${main.id})">✏️</button>
-            <button class="btn ghost small" onclick="deleteCategory(${main.id})">🗑️</button>
-          </div>
-        </div>
-        ${subs.map(sub => `
-          <div class="category-item sub">
-            <div class="category-info">
-              <span>${sub.icon || '📄'}</span>
-              ${sub.name}
-            </div>
-            <div class="category-actions">
-              <button class="btn ghost small" onclick="editCategory(${sub.id})">✏️</button>
-              <button class="btn ghost small" onclick="deleteCategory(${sub.id})">🗑️</button>
-            </div>
-          </div>
-        `).join('')}
-      `;
-    }).join('');
-  } catch (err) {
-    console.error('Kategoriler yüklenemedi:', err);
-  }
-}
-
-function showCategoryModal(id = null) {
-  document.getElementById('categoryModalTitle').textContent = id ? 'Kategori Düzenle' : 'Yeni Kategori';
-  document.getElementById('categoryForm').reset();
-  document.getElementById('categoryId').value = id || '';
-  document.getElementById('categoryModal').classList.add('active');
-}
-
-function closeCategoryModal() {
-  document.getElementById('categoryModal').classList.remove('active');
-}
-
-async function saveCategory(e) {
-  e.preventDefault();
-  const id = document.getElementById('categoryId').value;
-  const data = {
-    name: document.getElementById('categoryName').value,
-    parent_id: document.getElementById('parentCategory').value || null,
-    icon: document.getElementById('categoryIcon').value,
-    description: document.getElementById('categoryDescription').value
+(function () {
+  const ROLES = <%- JSON.stringify(ROLES) %>;
+  const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const api = async (url, method = 'GET', body) => {
+    const res = await fetch(url, { method, headers: body ? { 'Content-Type': 'application/json' } : {}, body: body ? JSON.stringify(body) : undefined });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || 'İşlem başarısız');
+    return data;
+  };
+  const state = { categories: [], templates: [], sla: [], integrations: [], users: [] };
+  const modal = name => document.getElementById(name + 'Modal');
+  const open = (name, data) => {
+    const f = document.getElementById(name + 'Form');
+    f.reset();
+    f.elements.id.value = '';
+    if (data) Object.entries(data).forEach(([k, v]) => {
+      const el = f.elements[k];
+      if (!el || el instanceof RadioNodeList) return;
+      if (el.type === 'checkbox') el.checked = Boolean(v); else if (el.type !== 'password') el.value = v == null ? '' : v;
+    });
+    if (name === 'integration') {
+      f.querySelectorAll('[name=triggers]').forEach(c => { c.checked = data ? (data.events || []).includes(c.value) : c.defaultChecked; });
+      f.elements.webhook_url.required = !data;
+      document.getElementById('urlHint').textContent = data ? 'Kayıtlı: ' + (data.url_hint || '') + ' — değiştirmek istemiyorsanız boş bırakın' : '';
+    }
+    if (name === 'user') {
+      f.elements.username.readOnly = Boolean(data);
+      f.elements.password.required = !data;
+      document.getElementById('pwHint').textContent = data ? '(değiştirmek için doldurun)' : '(en az 6 karakter)';
+    }
+    modal(name).classList.add('active');
+  };
+  const close = el => el.closest('.modal').classList.remove('active');
+  document.querySelectorAll('[data-close]').forEach(b => b.addEventListener('click', () => close(b)));
+  document.querySelectorAll('[data-open]').forEach(b => b.addEventListener('click', () => open(b.dataset.open)));
+  const formJSON = f => {
+    const o = {};
+    Array.from(f.elements).forEach(el => {
+      if (!el.name || el.name === 'triggers') return;
+      o[el.name] = el.type === 'checkbox' ? el.checked : el.value;
+    });
+    return o;
   };
 
-  try {
-    const url = id ? `/api/categories/${id}` : '/api/categories';
-    const res = await fetch(url, {
-      method: id ? 'PUT' : 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(data)
-    });
-    if (res.ok) {
-      closeCategoryModal();
-      loadCategories();
-    }
-  } catch (err) {
-    alert('Kayıt hatası');
-  }
-}
+  // Sekmeler
+  const loaders = {};
+  document.querySelectorAll('.admin-tabs .tab-btn').forEach(b => b.addEventListener('click', () => {
+    document.querySelectorAll('.admin-tabs .tab-btn').forEach(x => x.classList.toggle('active', x === b));
+    document.querySelectorAll('.admin-tab').forEach(t => t.classList.toggle('active', t.id === b.dataset.tab + 'Tab'));
+    loaders[b.dataset.tab]();
+  }));
 
-async function deleteCategory(id) {
-  if (!confirm('Bu kategori silinecek. Devam edilsin mi?')) return;
-  try {
-    await fetch(`/api/categories/${id}`, { method: 'DELETE' });
-    loadCategories();
-  } catch (err) {
-    alert('Silme hatası');
-  }
-}
-
-// Hazır Yanıtlar
-async function loadTemplates() {
-  try {
-    const res = await fetch('/api/canned-responses');
-    const templates = await res.json();
-
-    document.getElementById('templateList').innerHTML = templates.length === 0
-      ? '<p class="muted">Henüz şablon yok</p>'
-      : templates.map(t => `
-          <div class="template-item">
-            <div>
-              <strong>${t.title}</strong>
-              ${t.shortcut ? `<code style="background: #e0e0e0; padding: 0.25rem 0.5rem; border-radius: 4px; font-size: 0.75rem;">${t.shortcut}</code>` : ''}
-              <div class="template-body">${t.body.substring(0, 100)}...</div>
-            </div>
-            <div class="category-actions">
-              <button class="btn ghost small" onclick="editTemplate(${t.id})">✏️</button>
-              <button class="btn ghost small" onclick="deleteTemplate(${t.id})">🗑️</button>
-            </div>
-          </div>
-        `).join('');
-  } catch (err) {
-    console.error('Şablonlar yüklenemedi:', err);
-  }
-}
-
-function showTemplateModal() {
-  document.getElementById('templateForm').reset();
-  document.getElementById('templateId').value = '';
-  document.getElementById('templateModal').classList.add('active');
-}
-
-function closeTemplateModal() {
-  document.getElementById('templateModal').classList.remove('active');
-}
-
-async function saveTemplate(e) {
-  e.preventDefault();
-  const id = document.getElementById('templateId').value;
-  const data = {
-    title: document.getElementById('templateTitle').value,
-    shortcut: document.getElementById('templateShortcut').value,
-    category: document.getElementById('templateCategory').value,
-    body: document.getElementById('templateBody').value
+  // ---- Kategoriler ----
+  loaders.categories = async () => {
+    state.categories = await api('/api/categories');
+    document.getElementById('parentCategory').innerHTML = '<option value="">— Ana kategori —</option>' +
+      state.categories.map(c => `<option value="${c.id}">${esc(c.name)}</option>`).join('');
+    document.getElementById('categoryTree').innerHTML = state.categories.map(c => `
+      <div class="admin-row main"><span>${esc(c.icon || '📁')} <b>${esc(c.name)}</b> <small class="muted">${esc(c.description || '')}</small></span>
+        <span class="row-actions"><button class="btn ghost small" data-edit-cat="${c.id}">Düzenle</button><button class="btn ghost small" data-del-cat="${c.id}">Kaldır</button></span></div>
+      ${(c.subcategories || []).map(s => `
+        <div class="admin-row sub"><span>↳ ${esc(s.name)}</span>
+          <span class="row-actions"><button class="btn ghost small" data-edit-cat="${s.id}">Düzenle</button><button class="btn ghost small" data-del-cat="${s.id}">Kaldır</button></span></div>`).join('')}
+    `).join('') || '<p class="muted">Kategori yok.</p>';
   };
-
-  try {
-    const url = id ? `/api/canned-responses/${id}` : '/api/canned-responses';
-    const res = await fetch(url, {
-      method: id ? 'PUT' : 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(data)
-    });
-    if (res.ok) {
-      closeTemplateModal();
-      loadTemplates();
+  const findCat = id => { for (const c of state.categories) { if (c.id === id) return c; const s = (c.subcategories || []).find(x => x.id === id); if (s) return s; } };
+  document.getElementById('categoryTree').addEventListener('click', async e => {
+    const ed = e.target.dataset.editCat, del = e.target.dataset.delCat;
+    if (ed) open('category', findCat(Number(ed)));
+    if (del && confirm('Kategori (ve alt kategorileri) pasifleştirilsin mi? Mevcut talepler etkilenmez.')) {
+      try { await api('/api/categories/' + del, 'DELETE'); loaders.categories(); } catch (err) { alert(err.message); }
     }
-  } catch (err) {
-    alert('Kayıt hatası');
-  }
-}
+  });
+  document.getElementById('categoryForm').addEventListener('submit', async e => {
+    e.preventDefault();
+    const d = formJSON(e.target);
+    try { await api('/api/categories' + (d.id ? '/' + d.id : ''), d.id ? 'PUT' : 'POST', d); close(e.target); loaders.categories(); } catch (err) { alert(err.message); }
+  });
 
-async function deleteTemplate(id) {
-  if (!confirm('Bu şablon silinecek. Devam edilsin mi?')) return;
-  try {
-    await fetch(`/api/canned-responses/${id}`, { method: 'DELETE' });
-    loadTemplates();
-  } catch (err) {
-    alert('Silme hatası');
-  }
-}
-
-// SLA
-async function loadSLAPolicies() {
-  try {
-    const res = await fetch('/api/sla/policies');
-    const policies = await res.json();
-
-    document.getElementById('slaPolicyList').innerHTML = policies.length === 0
-      ? '<p class="muted">Henüz SLA politikası yok</p>'
-      : policies.map(p => `
-          <div class="sla-item">
-            <div>
-              <strong>${p.name}</strong>
-              <div style="font-size: 0.875rem; color: #666; margin-top: 0.5rem;">
-                ${p.priority || 'Tüm öncelikler'} ·
-                İlk yanıt: ${p.first_response_minutes}dk ·
-                Çözüm: ${p.resolution_minutes}dk
-                ${p.work_hours_only ? ' · Sadece mesai saatleri' : ''}
-              </div>
-            </div>
-            <div class="category-actions">
-              <button class="btn ghost small" onclick="editSLA(${p.id})">✏️</button>
-              <button class="btn ghost small" onclick="deleteSLA(${p.id})">🗑️</button>
-            </div>
-          </div>
-        `).join('');
-  } catch (err) {
-    console.error('SLA politikaları yüklenemedi:', err);
-  }
-}
-
-function showSLAModal() {
-  document.getElementById('slaForm').reset();
-  document.getElementById('slaId').value = '';
-  document.getElementById('slaModal').classList.add('active');
-}
-
-function closeSLAModal() {
-  document.getElementById('slaModal').classList.remove('active');
-}
-
-async function saveSLA(e) {
-  e.preventDefault();
-  const data = {
-    name: document.getElementById('slaName').value,
-    priority: document.getElementById('slaPriority').value || null,
-    first_response_minutes: parseInt(document.getElementById('slaFirstResponse').value),
-    resolution_minutes: parseInt(document.getElementById('slaResolution').value),
-    work_hours_only: document.getElementById('slaWorkHours').checked
+  // ---- Hazır yanıtlar ----
+  loaders.templates = async () => {
+    state.templates = await api('/api/canned-responses');
+    document.getElementById('templateList').innerHTML = state.templates.map(t => `
+      <div class="admin-row"><span><b>${esc(t.title)}</b> ${t.shortcut ? `<code>${esc(t.shortcut)}</code>` : ''}
+        <small class="muted">${esc(t.category || '')} · ${t.usage_count || 0} kullanım</small>
+        <small class="preview">${esc((t.body || '').slice(0, 140))}…</small></span>
+        <span class="row-actions"><button class="btn ghost small" data-edit-tpl="${t.id}">Düzenle</button><button class="btn ghost small" data-del-tpl="${t.id}">Sil</button></span></div>
+    `).join('') || '<p class="muted">Şablon yok.</p>';
   };
+  document.getElementById('templateList').addEventListener('click', async e => {
+    const ed = e.target.dataset.editTpl, del = e.target.dataset.delTpl;
+    if (ed) open('template', state.templates.find(t => t.id === Number(ed)));
+    if (del && confirm('Şablon silinsin mi?')) { await api('/api/canned-responses/' + del, 'DELETE'); loaders.templates(); }
+  });
+  document.getElementById('templateForm').addEventListener('submit', async e => {
+    e.preventDefault();
+    const d = formJSON(e.target);
+    try { await api('/api/canned-responses' + (d.id ? '/' + d.id : ''), d.id ? 'PUT' : 'POST', d); close(e.target); loaders.templates(); } catch (err) { alert(err.message); }
+  });
 
-  try {
-    const res = await fetch('/api/sla/policies', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(data)
-    });
-    if (res.ok) {
-      closeSLAModal();
-      loadSLAPolicies();
-    }
-  } catch (err) {
-    alert('Kayıt hatası');
-  }
-}
-
-// Entegrasyonlar
-async function loadIntegrations() {
-  try {
-    const res = await fetch('/api/integrations');
-    const integrations = await res.json();
-
-    document.getElementById('integrationList').innerHTML = integrations.length === 0
-      ? '<p class="muted">Henüz entegrasyon yok</p>'
-      : integrations.map(i => `
-          <div class="integration-item">
-            <div>
-              <strong>${i.name}</strong>
-              <span class="badge">${i.type}</span>
-              ${i.is_active ? '<span class="badge" style="background: #e8f5e9; color: #2e7d32;">Aktif</span>' : ''}
-            </div>
-            <div class="category-actions">
-              <button class="btn ghost small" onclick="testWebhook(${i.id})">🧪</button>
-              <button class="btn ghost small" onclick="editIntegration(${i.id})">✏️</button>
-              <button class="btn ghost small" onclick="deleteIntegration(${i.id})">🗑️</button>
-            </div>
-          </div>
-        `).join('');
-  } catch (err) {
-    console.error('Entegrasyonlar yüklenemedi:', err);
-  }
-}
-
-function showIntegrationModal() {
-  document.getElementById('integrationForm').reset();
-  document.getElementById('integrationId').value = '';
-  document.getElementById('integrationModal').classList.add('active');
-}
-
-function closeIntegrationModal() {
-  document.getElementById('integrationModal').classList.remove('active');
-}
-
-async function saveIntegration(e) {
-  e.preventDefault();
-  const triggers = Array.from(document.querySelectorAll('#integrationForm input[type="checkbox"]:checked'))
-    .filter(cb => cb.value)
-    .map(cb => cb.value);
-
-  const data = {
-    name: document.getElementById('integrationName').value,
-    type: document.getElementById('integrationType').value,
-    webhook_url: document.getElementById('integrationUrl').value,
-    triggers: triggers,
-    is_active: document.getElementById('integrationActive').checked
+  // ---- SLA ----
+  const dk = m => m >= 1440 && m % 1440 === 0 ? (m / 1440) + ' gün' : m >= 60 && m % 60 === 0 ? (m / 60) + ' sa' : m + ' dk';
+  loaders.sla = async () => {
+    state.sla = await api('/api/sla/policies');
+    document.getElementById('slaPolicyList').innerHTML = state.sla.map(p => `
+      <div class="admin-row"><span><b>${esc(p.name)}</b> <span class="tag">${esc(p.priority || 'Tümü')}</span>
+        <small class="muted">İlk yanıt: ${dk(p.first_response_minutes)} · Çözüm: ${dk(p.resolution_minutes)} · ${p.work_hours_only ? 'Mesai saatleri' : '7/24'}</small></span>
+        <span class="row-actions"><button class="btn ghost small" data-edit-sla="${p.id}">Düzenle</button><button class="btn ghost small" data-del-sla="${p.id}">Kaldır</button></span></div>
+    `).join('') || '<p class="muted">Politika yok.</p>';
   };
+  document.getElementById('slaPolicyList').addEventListener('click', async e => {
+    const ed = e.target.dataset.editSla, del = e.target.dataset.delSla;
+    if (ed) open('sla', state.sla.find(p => p.id === Number(ed)));
+    if (del && confirm('Politika kaldırılsın mı?')) { await api('/api/sla/policies/' + del, 'DELETE'); loaders.sla(); }
+  });
+  document.getElementById('slaForm').addEventListener('submit', async e => {
+    e.preventDefault();
+    try { await api('/api/sla/policies', 'POST', formJSON(e.target)); close(e.target); loaders.sla(); } catch (err) { alert(err.message); }
+  });
 
-  try {
-    const res = await fetch('/api/integrations', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(data)
-    });
-    if (res.ok) {
-      closeIntegrationModal();
-      loadIntegrations();
+  // ---- Entegrasyonlar ----
+  const EV = { ticket_created: 'Açıldı', assigned: 'Atandı', comment_added: 'Yanıt', status_changed: 'Durum', sla_warning: 'SLA uyarı', sla_breach: 'SLA ihlal' };
+  loaders.integrations = async () => {
+    state.integrations = await api('/api/integrations');
+    document.getElementById('integrationList').innerHTML = state.integrations.map(i => `
+      <div class="admin-row"><span><b>${esc(i.name)}</b> <span class="tag">${esc(i.type)}</span> ${i.is_active ? '<span class="tag st-cozuldu">Aktif</span>' : '<span class="tag">Pasif</span>'}
+        <small class="muted">${(i.events || []).map(e => EV[e] || e).join(' · ') || 'Olay seçilmedi'}${i.last_triggered_at ? ' · son gönderim ' + new Date(i.last_triggered_at).toLocaleString('tr-TR') : ''}${i.error_count ? ' · ⚠️ ' + i.error_count + ' hata' : ''}</small></span>
+        <span class="row-actions"><button class="btn ghost small" data-test-int="${i.id}">Test</button><button class="btn ghost small" data-edit-int="${i.id}">Düzenle</button><button class="btn ghost small" data-del-int="${i.id}">Sil</button></span></div>
+    `).join('') || '<p class="muted">Henüz entegrasyon yok.</p>';
+  };
+  document.getElementById('integrationList').addEventListener('click', async e => {
+    const t = e.target.dataset;
+    try {
+      if (t.testInt) { await api(`/api/integrations/${t.testInt}/test`, 'POST'); alert('✅ Test bildirimi gönderildi.'); loaders.integrations(); }
+      if (t.editInt) open('integration', state.integrations.find(i => i.id === Number(t.editInt)));
+      if (t.delInt && confirm('Entegrasyon silinsin mi?')) { await api('/api/integrations/' + t.delInt, 'DELETE'); loaders.integrations(); }
+    } catch (err) { alert('❌ ' + err.message); }
+  });
+  const intData = f => ({ ...formJSON(f), triggers: Array.from(f.querySelectorAll('[name=triggers]:checked')).map(c => c.value) });
+  document.getElementById('integrationForm').addEventListener('submit', async e => {
+    e.preventDefault();
+    try { await api('/api/integrations', 'POST', intData(e.target)); close(e.target); loaders.integrations(); } catch (err) { alert(err.message); }
+  });
+  document.getElementById('testWebhookBtn').addEventListener('click', async () => {
+    const f = document.getElementById('integrationForm');
+    try {
+      if (!f.elements.webhook_url.value && f.elements.id.value) await api(`/api/integrations/${f.elements.id.value}/test`, 'POST');
+      else await api('/api/integrations/test', 'POST', { type: f.elements.type.value, webhook_url: f.elements.webhook_url.value });
+      alert('✅ Test bildirimi gönderildi.');
+    } catch (err) { alert('❌ ' + err.message); }
+  });
+
+  // ---- Kullanıcılar ----
+  let lookupsLoaded = false;
+  loaders.users = async () => {
+    if (!lookupsLoaded) {
+      const [deps, locs] = await Promise.all([api('/api/departments'), api('/api/locations')]);
+      document.getElementById('userDept').innerHTML = '<option value="">—</option>' + deps.map(d => `<option>${esc(d.name)}</option>`).join('');
+      document.getElementById('userLoc').innerHTML = '<option value="">—</option>' + locs.map(l => `<option>${esc(l)}</option>`).join('');
+      lookupsLoaded = true;
     }
-  } catch (err) {
-    alert('Kayıt hatası');
-  }
-}
+    state.users = await api('/api/users');
+    document.getElementById('userList').innerHTML = `<table class="tickets admin-table"><thead><tr><th>Kullanıcı</th><th>Rol</th><th>Departman</th><th>Lokasyon</th><th>Son giriş</th><th></th></tr></thead><tbody>` +
+      state.users.map(u => `<tr class="${u.is_active ? '' : 'inactive'}">
+        <td data-label="Kullanıcı"><b>${esc(u.full_name)}</b><small class="muted"> @${esc(u.username)}${u.is_active ? '' : ' · pasif'}</small></td>
+        <td data-label="Rol">${esc(ROLES[u.role] || u.role)}</td><td data-label="Departman">${esc(u.department || '—')}</td>
+        <td data-label="Lokasyon">${esc(u.location || '—')}</td>
+        <td data-label="Son giriş">${u.last_login ? new Date(u.last_login).toLocaleString('tr-TR') : '—'}</td>
+        <td><button class="btn ghost small" data-edit-user="${u.id}">Düzenle</button></td></tr>`).join('') + '</tbody></table>';
+  };
+  document.getElementById('userList').addEventListener('click', e => {
+    const id = e.target.dataset.editUser;
+    if (id) open('user', state.users.find(u => u.id === Number(id)));
+  });
+  document.getElementById('userForm').addEventListener('submit', async e => {
+    e.preventDefault();
+    const d = formJSON(e.target);
+    try { await api('/api/users' + (d.id ? '/' + d.id : ''), d.id ? 'PUT' : 'POST', d); close(e.target); loaders.users(); } catch (err) { alert(err.message); }
+  });
 
-async function testIntegration() {
-  const url = document.getElementById('integrationUrl').value;
-  const type = document.getElementById('integrationType').value;
+  // ---- İşlem geçmişi ----
+  loaders.audit = async () => {
+    const logs = await api('/api/audit');
+    document.getElementById('auditList').innerHTML = logs.map(l => `
+      <div class="audit-entry"><span class="action">${esc(l.action)}</span>
+        ${l.ticket_id ? `<a href="/tickets/${l.ticket_id}" class="mono">TM-${String(l.ticket_id).padStart(4, '0')}</a>` : ''}
+        ${l.old_value || l.new_value ? `<span class="audit-change">${esc(l.old_value || '—')} → ${esc(l.new_value || '—')}</span>` : ''}
+        <div class="time">${esc(l.user_name || 'Sistem')} · ${new Date(l.created_at).toLocaleString('tr-TR')}</div></div>`).join('') || '<p class="muted">Kayıt yok.</p>';
+  };
+  document.getElementById('auditRefresh').addEventListener('click', () => loaders.audit());
 
-  if (!url || !type) {
-    alert('URL ve tip gerekli');
-    return;
-  }
-
-  try {
-    const res = await fetch('/api/integrations/test', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ webhook_url: url, type })
-    });
-
-    if (res.ok) {
-      alert('✅ Test başarılı! Webhook çalışıyor.');
-    } else {
-      alert('❌ Test başarısız. Webhook URL\'ini kontrol edin.');
-    }
-  } catch (err) {
-    alert('❌ Bağlantı hatası');
-  }
-}
-
-// Kullanıcılar
-async function loadUsers() {
-  document.getElementById('userList').innerHTML = '<p class="muted">Kullanıcı yönetimi yakında eklenecek</p>';
-}
-
-// Sayfa yüklendiğinde
-loadCategories();
+  loaders.categories();
+})();
 </script>
 
 <%- include('partials/footer') %>

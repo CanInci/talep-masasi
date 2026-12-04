@@ -22,6 +22,8 @@
       <option value="Printer">Yazıcı</option>
       <option value="Phone">Telefon</option>
       <option value="Tablet">Tablet</option>
+      <option value="POS">POS Terminali</option>
+      <option value="Barkod Okuyucu">Barkod Okuyucu</option>
       <option value="Network">Ağ Cihazı</option>
       <option value="Other">Diğer</option>
     </select>
@@ -132,7 +134,9 @@
             <option value="Printer">Yazıcı</option>
             <option value="Phone">Telefon</option>
             <option value="Tablet">Tablet</option>
-            <option value="Network">Ağ Cihazı</option>
+            <option value="POS">POS Terminali</option>
+      <option value="Barkod Okuyucu">Barkod Okuyucu</option>
+      <option value="Network">Ağ Cihazı</option>
             <option value="Other">Diğer</option>
           </select>
         </label>
@@ -355,6 +359,7 @@
 </style>
 
 <script>
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 let allAssets = [];
 let filteredAssets = [];
 
@@ -388,14 +393,14 @@ function renderAssets() {
 
     return `
       <tr>
-        <td><span class="asset-tag">${asset.asset_tag}</span></td>
-        <td><strong>${asset.name}</strong></td>
-        <td>${asset.type}</td>
-        <td>${asset.brand || ''} ${asset.model || ''}</td>
-        <td>${asset.serial_number || '-'}</td>
+        <td><span class="asset-tag">${esc(asset.asset_tag)}</span></td>
+        <td><strong>${esc(asset.name)}</strong></td>
+        <td>${esc(asset.type)}</td>
+        <td>${esc(asset.brand || '')} ${esc(asset.model || '')}</td>
+        <td>${esc(asset.serial_number || '-')}</td>
         <td><span class="status-badge ${statusClass}">${getStatusText(asset.status)}</span></td>
-        <td>${asset.assigned_to_name || '-'}</td>
-        <td>${asset.location || '-'}</td>
+        <td>${esc(asset.assigned_to_name || '-')}</td>
+        <td>${esc(asset.location || '-')}</td>
         <td><span class="warranty-badge warranty-${warrantyStatus.class}">${warrantyStatus.text}</span></td>
         <td>
           <div class="action-btns">
@@ -426,7 +431,7 @@ function filterAssets() {
 
     const matchType = !type || asset.type === type;
     const matchStatus = !status || asset.status === status;
-    const matchLocation = !location || asset.location_id == location;
+    const matchLocation = !location || asset.location === location;
 
     return matchSearch && matchType && matchStatus && matchLocation;
   });
@@ -475,7 +480,7 @@ function showAssetModal(assetId = null) {
       document.getElementById('assetModel').value = asset.model || '';
       document.getElementById('serialNumber').value = asset.serial_number || '';
       document.getElementById('assetStatus').value = asset.status;
-      document.getElementById('assetLocation').value = asset.location_id || '';
+      document.getElementById('assetLocation').value = asset.location || '';
       document.getElementById('assetDepartment').value = asset.department || '';
       document.getElementById('assignedTo').value = asset.assigned_to || '';
       document.getElementById('purchaseDate').value = asset.purchase_date ? asset.purchase_date.split('T')[0] : '';
@@ -504,7 +509,7 @@ async function saveAsset(e) {
     model: document.getElementById('assetModel').value,
     serial_number: document.getElementById('serialNumber').value,
     status: document.getElementById('assetStatus').value,
-    location_id: document.getElementById('assetLocation').value || null,
+    location: document.getElementById('assetLocation').value || null,
     department: document.getElementById('assetDepartment').value,
     assigned_to: document.getElementById('assignedTo').value || null,
     purchase_date: document.getElementById('purchaseDate').value || null,
@@ -562,18 +567,18 @@ async function viewAsset(id) {
     document.getElementById('detailTitle').textContent = asset.name;
     document.getElementById('assetDetailContent').innerHTML = `
       <div style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 1rem; padding: 1rem;">
-        <div><strong>Asset Tag:</strong> ${asset.asset_tag}</div>
-        <div><strong>Tip:</strong> ${asset.type}</div>
-        <div><strong>Marka/Model:</strong> ${asset.brand || ''} ${asset.model || ''}</div>
-        <div><strong>Seri No:</strong> ${asset.serial_number || '-'}</div>
+        <div><strong>Asset Tag:</strong> ${esc(asset.asset_tag)}</div>
+        <div><strong>Tip:</strong> ${esc(asset.type)}</div>
+        <div><strong>Marka/Model:</strong> ${esc(asset.brand || '')} ${esc(asset.model || '')}</div>
+        <div><strong>Seri No:</strong> ${esc(asset.serial_number || '-')}</div>
         <div><strong>Durum:</strong> ${getStatusText(asset.status)}</div>
-        <div><strong>Lokasyon:</strong> ${asset.location || '-'}</div>
-        <div><strong>Departman:</strong> ${asset.department || '-'}</div>
-        <div><strong>Zimmetli:</strong> ${asset.assigned_to_name || '-'}</div>
+        <div><strong>Lokasyon:</strong> ${esc(asset.location || '-')}</div>
+        <div><strong>Departman:</strong> ${esc(asset.department || '-')}</div>
+        <div><strong>Zimmetli:</strong> ${esc(asset.assigned_to_name || '-')}</div>
         <div><strong>Satın Alma:</strong> ${asset.purchase_date ? new Date(asset.purchase_date).toLocaleDateString('tr-TR') : '-'}</div>
         <div><strong>Fiyat:</strong> ${asset.purchase_price ? asset.purchase_price + ' TL' : '-'}</div>
         <div><strong>Garanti:</strong> ${asset.warranty_expiry ? new Date(asset.warranty_expiry).toLocaleDateString('tr-TR') : '-'}</div>
-        <div style="grid-column: span 2;"><strong>Notlar:</strong> ${asset.notes || '-'}</div>
+        <div style="grid-column: span 2;"><strong>Notlar:</strong> ${esc(asset.notes || '-')}</div>
       </div>
       <div style="padding: 1rem; border-top: 1px solid #e0e0e0;">
         <h4>Talep Geçmişi</h4>
@@ -590,7 +595,7 @@ async function viewAsset(id) {
       ? '<p>Bu varlıkla ilgili talep yok</p>'
       : tickets.map(t => `
           <div style="padding: 0.5rem; border-bottom: 1px solid #e0e0e0;">
-            <a href="/tickets/${t.id}">${t.title}</a>
+            <a href="/tickets/${t.id}">${esc(t.title)}</a>
             <span style="font-size: 0.875rem; color: #666; margin-left: 0.5rem;">
               ${new Date(t.created_at).toLocaleDateString('tr-TR')}
             </span>
@@ -637,7 +642,7 @@ document.addEventListener('DOMContentLoaded', async function() {
   // Lokasyonları yükle
   try {
     const locs = await fetch('/api/locations').then(r => r.json());
-    const locHTML = locs.map(l => `<option value="${l.id}">${l.name}</option>`).join('');
+    const locHTML = locs.map(l => `<option value="${esc(l)}">${esc(l)}</option>`).join('');
     document.getElementById('locationFilter').innerHTML += locHTML;
     document.getElementById('assetLocation').innerHTML = '<option value="">Seçin</option>' + locHTML;
   } catch (e) {}
