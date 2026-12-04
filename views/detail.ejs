@@ -207,8 +207,8 @@
 
     <% if (isIT) { %>
     <div class="card" id="linkedAssets">
-      <h2>Talebe bağlı varlıklar</h2>
-      <% if (!linkedAssets.length) { %><p class="muted">Bağlı varlık yok.</p><% } else { %>
+      <h2>Talebe bağlı cihazlar</h2>
+      <% if (!linkedAssets.length) { %><p class="muted">Bağlı cihaz yok.</p><% } else { %>
         <ul class="asset-list">
           <% linkedAssets.forEach(a => { %>
           <li><b><%= a.name %></b><small class="mono"><%= a.asset_tag %></small>
@@ -217,8 +217,8 @@
         </ul>
       <% } %>
       <form method="post" action="/tickets/<%= t.id %>/assets" class="link-asset">
-        <select name="asset_id" required aria-label="Varlık seç">
-          <option value="">Varlık seçin…</option>
+        <select name="asset_id" required aria-label="Cihaz seç">
+          <option value="">Zimmetli cihaz seçin…</option>
           <% ownerAssets.forEach(a => { %><option value="<%= a.id %>">★ <%= a.asset_tag %> · <%= a.name %></option><% }) %>
           <% allAssets.filter(a => !ownerAssets.some(o => o.id === a.id)).forEach(a => { %><option value="<%= a.id %>"><%= a.asset_tag %> · <%= a.name %></option><% }) %>
         </select>

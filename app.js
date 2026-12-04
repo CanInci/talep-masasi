@@ -36,7 +36,7 @@ const MESSAGES = {
   kbsaved: 'Doküman kaydedildi.',
   kbdeleted: 'Doküman silindi.',
   voted: 'Geri bildiriminiz için teşekkürler.',
-  linked: 'Varlık talebe bağlandı.'
+  linked: 'Cihaz talebe bağlandı.'
 };
 
 function clean(v, max) {
@@ -627,7 +627,7 @@ function createApp(pool, opts = {}) {
       const dup = await pool.query('SELECT 1 FROM asset_tickets WHERE asset_id = $1 AND ticket_id = $2', [req.body.asset_id, t.id]);
       if (a.rows[0] && !dup.rows.length) {
         await pool.query('INSERT INTO asset_tickets (asset_id, ticket_id) VALUES ($1,$2)', [a.rows[0].id, t.id]);
-        log(req, t.id, 'Varlık bağlandı', null, a.rows[0].asset_tag);
+        log(req, t.id, 'Cihaz bağlandı', null, a.rows[0].asset_tag);
       }
     }
     res.redirect('/tickets/' + t.id + '?ok=linked');

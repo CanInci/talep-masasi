@@ -209,7 +209,7 @@ function createAPIRoutes(pool, ctx) {
   }));
   router.get('/assets/:id', requireIT, h(async (req, res) => {
     const a = await assets.getAssetById(pool, id(req.params.id));
-    if (!a) return res.status(404).json({ error: 'Varlık bulunamadı' });
+    if (!a) return res.status(404).json({ error: 'Zimmet kaydı bulunamadı' });
     res.json(a);
   }));
   router.get('/assets/:id/tickets', requireIT, h(async (req, res) => {
